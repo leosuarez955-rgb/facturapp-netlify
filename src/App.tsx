@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   CircleAlert,
+  Download,
   LogOut,
   MessageCircle,
   Send,
@@ -17,6 +18,7 @@ import {
 import { configReady, supabase } from "./lib/supabase";
 import { confirmarFactura, enviarMensaje, listarEmisores, numeroARS, textoSeguro } from "./lib/chat";
 import type { Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
+import { abrirComprobantePdf } from "./lib/comprobantePdf";
 
 type ChatLine = {
   id: string;
@@ -455,7 +457,9 @@ function App() {
                 </div>
                 <div className="message-content">
                   <div className="bubble">{line.text}</div>
-                  {line.response?.resultado && <DraftCard response={line.response} onConfirm={handleConfirm} />}
+                  {line.response?.resultado && (
+                    <DraftCard response={line.response} emisor={currentEmisor} onConfirm={handleConfirm} />
+                  )}
                 </div>
               </div>
             ))}
@@ -484,7 +488,7 @@ function App() {
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ej.: Factura C por $45.000 a consumidor final por honorarios…"
+              placeholder="Ej.: Factura C por $45.000 por servicios…"
               rows={1}
               maxLength={4000}
               disabled={!emisorId || sending}
@@ -506,7 +510,7 @@ function App() {
           </form>
 
           <p className="disclaimer">
-            <ShieldCheck size={14} /> Ningún comprobante se emite sin tu confirmación expresa en pantalla.
+            <ShieldCheck size={14} /> Confirmación explícita requerida antes de emitir ante ARCA.
           </p>
         </section>
       </main>
@@ -516,9 +520,11 @@ function App() {
 
 function DraftCard({
   response,
+  emisor,
   onConfirm,
 }: {
   response: RespuestaChat;
+  emisor?: Emisor;
   onConfirm: (convId: string) => Promise<RespuestaChat>;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -658,8 +664,18 @@ function DraftCard({
         </span>
 
         {isAuthorized ? (
-          <button type="button" disabled className="primary-btn authorized-btn">
-            <CheckCircle2 size={15} /> CAE obtenido
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() =>
+              abrirComprobantePdf({
+                emisor: emisor ?? { id: "" },
+                factura: emittedFactura!,
+                resultado: result,
+              })
+            }
+          >
+            <Download size={15} /> Descargar PDF
           </button>
         ) : canEmit ? (
           <button
