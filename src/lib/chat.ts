@@ -13,9 +13,11 @@ export type Emisor = {
 
 export type ResultadoChat = {
   accion?: string;
+  tipo_operacion?: string | null;
   mensaje_para_usuario?: string | null;
   concepto?: string | null;
   importe_neto?: number | null;
+  alicuota_iva?: number | null;
   importe_iva?: number | null;
   importe_total?: number | null;
   tipo_comprobante?: string | null;
