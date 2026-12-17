@@ -134,8 +134,7 @@ export async function confirmarFactura(emisorId: string, conversacionId: string)
       localStorage.setItem(storageKey, idempotencyKey);
     }
   } catch {
-    // Si el almacenamiento está bloqueado, se conserva al menos durante esta ejecución.
-    idempotencyKey = newIdempotencyKey();
+    throw new Error("No se pudo guardar la clave segura de confirmación. Habilitá el almacenamiento del navegador y volvé a intentar.");
   }
 
   const data = await post({
