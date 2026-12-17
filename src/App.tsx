@@ -696,7 +696,7 @@ function DraftCard({
             disabled={confirming}
             className="primary-btn"
           >
-            {confirming ? "Autorizando en ARCA…" : "Confirmar y emitir en ARCA"}
+            {confirming ? "Procesando…" : estadoEmision === "reservada" ? "Continuar emisión" : estadoEmision === "envio_iniciado" ? "Consultar estado" : "Confirmar y emitir en ARCA"}
           </button>
         ) : (
           <button
