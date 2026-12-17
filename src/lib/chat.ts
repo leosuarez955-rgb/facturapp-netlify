@@ -44,6 +44,7 @@ export type RespuestaChat = {
   conversacion_id?: string;
   resultado?: ResultadoChat;
   estado?: string;
+  operation_id?: string;
   factura?: FacturaEmitida | null;
   mensaje?: string;
   error?: string;
@@ -109,13 +110,45 @@ export async function enviarMensaje(emisorId: string, mensaje: string, conversac
   return data as RespuestaChat;
 }
 
+function confirmationStorageKey(emisorId: string, conversacionId: string): string {
+  return `facturapp:confirmacion:${emisorId}:${conversacionId}`;
+}
+
+function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export async function confirmarFactura(emisorId: string, conversacionId: string): Promise<RespuestaChat> {
+  const storageKey = confirmationStorageKey(emisorId, conversacionId);
+  let idempotencyKey = "";
+  try {
+    idempotencyKey = localStorage.getItem(storageKey) || "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      idempotencyKey = newIdempotencyKey();
+      localStorage.setItem(storageKey, idempotencyKey);
+    }
+  } catch {
+    // Si el almacenamiento está bloqueado, se conserva al menos durante esta ejecución.
+    idempotencyKey = newIdempotencyKey();
+  }
+
   const data = await post({
     action: "confirmar",
     emisor_id: emisorId,
-    conversacion_id: conversacionId
-  }, true);
-  return data as RespuestaChat;
+    conversacion_id: conversacionId,
+    idempotency_key: idempotencyKey,
+  }, true) as RespuestaChat;
+
+  if (data.estado === "emitida" || data.estado === "rechazada") {
+    try { localStorage.removeItem(storageKey); } catch { /* almacenamiento opcional */ }
+  }
+  return data;
 }
 
 export function textoSeguro(value: unknown, fallback = ""): string {
