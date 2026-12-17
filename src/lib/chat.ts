@@ -57,7 +57,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-async function post(body: Record<string, unknown>, allowAccepted202 = false): Promise<Record<string, unknown>> {
+async function post(body: Record<string, unknown>, allowAccepted202 = false, allowRejected422 = false): Promise<Record<string, unknown>> {
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !session?.access_token) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
   let response: Response;
@@ -80,8 +80,8 @@ async function post(body: Record<string, unknown>, allowAccepted202 = false): Pr
   let payload: unknown;
   try { payload = await response.json(); } catch { payload = null; }
   const record = asRecord(payload);
-  const statusOk = response.ok || (allowAccepted202 && response.status === 202);
-  if (!statusOk || !record || typeof record.error === "string") {
+  const statusOk = response.ok || (allowAccepted202 && response.status === 202) || (allowRejected422 && response.status === 422);
+  if (!statusOk || !record || (typeof record.error === "string" && response.status !== 422)) {
     const message = record && typeof record.error === "string" ? record.error : "";
     if (response.status === 401) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
     if (response.status === 403) throw new Error(message || "El sitio no está autorizado para comunicarse con el servicio.");
@@ -142,7 +142,7 @@ export async function confirmarFactura(emisorId: string, conversacionId: string)
     emisor_id: emisorId,
     conversacion_id: conversacionId,
     idempotency_key: idempotencyKey,
-  }, true) as RespuestaChat;
+  }, true, true) as RespuestaChat;
 
   if (data.estado === "emitida" || data.estado === "rechazada") {
     try { localStorage.removeItem(storageKey); } catch { /* almacenamiento opcional */ }
