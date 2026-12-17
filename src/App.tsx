@@ -547,7 +547,10 @@ function DraftCard({
       missing.length === 0 &&
       response.conversacion_id &&
       !emittedFactura &&
-      estadoEmision !== "pendiente_verificacion"
+      estadoEmision !== "pendiente_verificacion" &&
+      estadoEmision !== "emitida" &&
+      estadoEmision !== "rechazada" &&
+      estadoEmision !== "requiere_revision"
   );
 
   async function clickConfirm() {
@@ -558,6 +561,7 @@ function DraftCard({
       const res = await onConfirm(response.conversacion_id);
       setEstadoEmision(res.estado || "emitida");
       if (res.factura) setEmittedFactura(res.factura);
+      if (res.estado === "rechazada") setConfirmError(res.error || "ARCA rechazó el comprobante. Generá un nuevo borrador después de corregir los datos.");
     } catch (err) {
       setConfirmError(getError(err));
     } finally {
@@ -568,7 +572,7 @@ function DraftCard({
   const isAuthorized = Boolean(emittedFactura?.cae);
   const badgeClass = isAuthorized
     ? "draft-tag authorized"
-    : estadoEmision === "pendiente_verificacion"
+    : estadoEmision === "pendiente_verificacion" || estadoEmision === "envio_iniciado" || estadoEmision === "reservada"
     ? "draft-tag pending"
     : canEmit
     ? "draft-tag ready"
@@ -576,8 +580,12 @@ function DraftCard({
 
   const badgeText = isAuthorized
     ? "Autorizado ARCA"
-    : estadoEmision === "pendiente_verificacion"
+    : estadoEmision === "pendiente_verificacion" || estadoEmision === "envio_iniciado" || estadoEmision === "reservada"
     ? "Verificando en ARCA"
+    : estadoEmision === "rechazada"
+    ? "Rechazado por ARCA"
+    : estadoEmision === "requiere_revision"
+    ? "Requiere revisión"
     : canEmit
     ? "Listo para confirmar"
     : "Datos incompletos";
@@ -658,6 +666,10 @@ function DraftCard({
           <ShieldCheck size={15} />{" "}
           {isAuthorized
             ? "CAE registrado en ARCA"
+            : estadoEmision === "rechazada"
+            ? "Corregí los datos y generá un nuevo borrador"
+            : estadoEmision === "requiere_revision"
+            ? "La operación requiere revisión manual; no se reenviará"
             : canEmit
             ? "Verificá importes y receptor antes de confirmar"
             : "Completá los datos faltantes"}
@@ -693,7 +705,7 @@ function DraftCard({
             disabled
             title="Completá los datos requeridos para habilitar la emisión"
           >
-            {estadoEmision === "pendiente_verificacion" ? "Verificando…" : "Completá los datos"}
+            {estadoEmision === "pendiente_verificacion" || estadoEmision === "envio_iniciado" || estadoEmision === "reservada" ? "Verificando…" : estadoEmision === "rechazada" ? "Rechazado · Nuevo borrador" : estadoEmision === "requiere_revision" ? "Requiere revisión" : "Completá los datos"}
           </button>
         )}
       </div>
