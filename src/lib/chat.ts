@@ -106,8 +106,17 @@ export async function enviarMensaje(emisorId: string, mensaje: string, conversac
     emisor_id: emisorId,
     mensaje,
     ...(conversacionId ? { conversacion_id: conversacionId } : {})
-  });
-  return data as RespuestaChat;
+  }) as RespuestaChat;
+
+  // Un nuevo borrador tiene una nueva identidad de confirmación.
+  if (data.resultado?.accion === "emitir_factura" && data.conversacion_id) {
+    try {
+      localStorage.removeItem(confirmationStorageKey(emisorId, data.conversacion_id));
+    } catch {
+      // La limpieza es auxiliar; la confirmación seguirá fallando de forma cerrada si no puede persistir su clave.
+    }
+  }
+  return data;
 }
 
 function confirmationStorageKey(emisorId: string, conversacionId: string): string {
