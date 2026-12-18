@@ -28,6 +28,17 @@ export type ResultadoChat = {
   resumen_confirmacion?: string | null;
 };
 
+export type FacturaEmitida = {
+  id?: string;
+  tipo_comprobante?: string;
+  punto_venta?: number;
+  numero_comprobante?: number;
+  estado?: string;
+  cae?: string | null;
+  cae_vencimiento?: string | null;
+  fecha_emision?: string | null;
+};
+
 export type RespuestaChat = {
   ok?: boolean;
   conversacion_id?: string;
