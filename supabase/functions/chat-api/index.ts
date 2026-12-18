@@ -329,6 +329,50 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, facturas: facturas ?? [] }, 200, origin);
     }
 
+    // Listar borradores guardados: solo conversaciones web del usuario autenticado.
+    if (action === "listar_borradores") {
+      const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
+      if (!ID_RE.test(emisorId)) return response({ error: "Identificador de emisor inválido." }, 400, origin);
+      const { data: emisor, error: emisorError } = await admin.from("emisores")
+        .select("id").eq("id", emisorId).eq("owner_user_id", auth.user.id).maybeSingle();
+      if (emisorError || !emisor) return response({ error: "Emisor no autorizado." }, 403, origin);
+      const { data: borradores, error } = await admin.from("conversaciones")
+        .select("id,pending_factura,created_at")
+        .eq("emisor_id", emisorId)
+        .eq("telefono", "web:" + auth.user.id)
+        .eq("canal", "web")
+        .eq("estado", "abierta")
+        .not("pending_factura", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) return response({ error: "No se pudieron cargar los borradores." }, 500, origin);
+      return response({ ok: true, borradores: borradores ?? [] }, 200, origin);
+    }
+
+    // Recuperar un borrador elegido por el usuario, validando titularidad y canal.
+    if (action === "obtener_borrador") {
+      const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
+      const conversacionId = typeof p?.conversacion_id === "string" ? p.conversacion_id : "";
+      if (!ID_RE.test(emisorId) || !ID_RE.test(conversacionId)) {
+        return response({ error: "Identificador inválido." }, 400, origin);
+      }
+      const { data: emisor, error: emisorError } = await admin.from("emisores")
+        .select("id").eq("id", emisorId).eq("owner_user_id", auth.user.id).maybeSingle();
+      if (emisorError || !emisor) return response({ error: "Emisor no autorizado." }, 403, origin);
+      const { data: conv, error: convError } = await admin.from("conversaciones")
+        .select("id,pending_factura,created_at")
+        .eq("id", conversacionId).eq("emisor_id", emisorId)
+        .eq("telefono", "web:" + auth.user.id).eq("canal", "web")
+        .eq("estado", "abierta").not("pending_factura", "is", null).maybeSingle();
+      if (convError) return response({ error: "No se pudo recuperar el borrador." }, 500, origin);
+      if (!conv) return response({ error: "El borrador no existe o ya no está disponible." }, 404, origin);
+      const { data: mensajes, error: mensajesError } = await admin.from("mensajes")
+        .select("id,role,content,created_at").eq("conversacion_id", conv.id)
+        .order("created_at", { ascending: true }).limit(60);
+      if (mensajesError) return response({ error: "No se pudo recuperar el historial del borrador." }, 500, origin);
+      return response({ ok: true, conversacion: { id: conv.id, pending_factura: conv.pending_factura, mensajes: mensajes ?? [] } }, 200, origin);
+    }
+
     // Recuperar la última conversación web abierta del emisor autenticado.
     if (action === "obtener_ultima_conversacion") {
       const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
