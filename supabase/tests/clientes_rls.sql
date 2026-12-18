@@ -23,8 +23,6 @@ alter table public.emisores enable row level security;
 create policy emisores_owner_select on public.emisores
   for select to authenticated
   using (owner_user_id = (select auth.uid()));
-grant select on public.emisores to authenticated;
-
 insert into public.emisores (id, owner_user_id) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222');
@@ -36,8 +34,11 @@ select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111
 insert into public.clientes (emisor_id, nombre, cuit)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Cliente A', '20123456786');
 
-do $$
+do $
 begin
+  if not has_table_privilege(current_user, 'public.emisores', 'select') then
+    raise exception 'Authenticated role must have SELECT on emisores for owner checks';
+  end if;
   if (select count(*) from public.clientes) <> 1 then
     raise exception 'User A should see exactly their own client';
   end if;
