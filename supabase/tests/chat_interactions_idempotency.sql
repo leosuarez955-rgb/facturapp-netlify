@@ -16,39 +16,54 @@ begin
 end;
 $roles$;
 
+-- Minimal fixture matching the live Supabase column types and nullability
+-- used by the RPCs. No production data or credentials are copied.
 create table public.emisores (
-  id uuid primary key
+  id uuid primary key default gen_random_uuid(),
+  cuit varchar not null unique,
+  razon_social text not null,
+  punto_venta integer not null,
+  condicion_iva text not null,
+  certificado_ref text,
+  activo boolean default true,
+  created_at timestamptz default now(),
+  phone_number_id text unique,
+  telefono_alertas text,
+  owner_user_id uuid
 );
 
 create table public.conversaciones (
-  id uuid primary key,
+  id uuid primary key default gen_random_uuid(),
   emisor_id uuid not null references public.emisores(id),
-  canal text not null,
-  estado text not null,
+  telefono text not null,
+  canal text default 'whatsapp',
+  estado text default 'abierta',
   pending_factura jsonb,
+  created_at timestamptz default now(),
   last_interaction_id text,
   rate_limited_hasta timestamptz
 );
 
 create table public.mensajes (
-  id bigint generated always as identity primary key,
+  id uuid primary key default gen_random_uuid(),
   conversacion_id uuid not null references public.conversaciones(id),
   role text not null,
   content text not null,
-  created_at timestamptz not null default pg_catalog.now()
+  created_at timestamptz default now(),
+  meta_message_id text
 );
 
 \ir ../migrations/20261218090000_chat_interactions_idempotency.sql
 
 begin;
 
-insert into public.emisores (id)
-values ('11111111-1111-4111-8111-111111111111');
+insert into public.emisores (id, cuit, razon_social, punto_venta, condicion_iva)
+values ('11111111-1111-4111-8111-111111111111', '20123456786', 'Emisor de prueba', 1, 'Monotributista');
 
 insert into public.conversaciones (id, emisor_id, canal, estado)
 values
-  ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'web', 'abierta'),
-  ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'web', 'abierta');
+  ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'web:test-user', 'web', 'abierta'),
+  ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'web:test-user', 'web', 'abierta');
 
 do $tests$
 declare
