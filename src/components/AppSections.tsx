@@ -243,7 +243,16 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
 
   const receptor = result.receptor && typeof result.receptor === "object" ? result.receptor : {};
   const missing = Array.isArray(result.campos_faltantes)
-    ? result.campos_faltantes.filter((value): value is string => typeof value === "string")
+    ? result.campos_faltantes
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => {
+          const labels: Record<string, string> = {
+            "receptor.razon_social": "Nombre o razón social del receptor",
+            "receptor.condicion_iva": "Condición frente al IVA del receptor",
+            "concepto": "Descripción concreta del servicio o bien",
+          };
+          return labels[value] ?? value;
+        })
     : [];
 
   return (
@@ -270,8 +279,11 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
         </div>
         <div className="full-span">
           <span>RECEPTOR</span>
-          <strong>{textoSeguro(receptor.razon_social, "A definir")}</strong>
-          <small>{textoSeguro(receptor.cuit || receptor.dni, "Consumidor final")}</small>
+          <strong>{textoSeguro(receptor.razon_social, "Nombre pendiente")}</strong>
+          <small>{textoSeguro(receptor.condicion_iva, "Condición frente al IVA pendiente")}</small>
+          {(receptor.cuit || receptor.dni) && (
+            <small>{receptor.cuit ? `CUIT ${receptor.cuit}` : `DNI ${receptor.dni}`}</small>
+          )}
         </div>
       </div>
 
