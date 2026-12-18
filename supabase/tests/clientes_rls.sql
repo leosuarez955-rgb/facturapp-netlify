@@ -71,14 +71,20 @@ begin
 end;
 $$;
 
-do $$
+do $
 declare
-  affected integer;
+  affected integer := 0;
 begin
-  update public.clientes
-     set emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-   where nombre = 'Cliente A';
-  get diagnostics affected = row_count;
+  begin
+    update public.clientes
+       set emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+     where nombre = 'Cliente A';
+    get diagnostics affected = row_count;
+  exception
+    when insufficient_privilege then
+      -- PostgreSQL WITH CHECK rejects the attempted ownership transfer.
+      affected := 0;
+  end;
   if affected <> 0 then
     raise exception 'Cross-owner UPDATE unexpectedly changed a row';
   end if;
@@ -90,7 +96,7 @@ begin
     raise exception 'User A client was modified by cross-owner UPDATE';
   end if;
 end;
-$$;
+$;
 
 reset role;
 set role authenticated;
