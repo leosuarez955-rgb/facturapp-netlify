@@ -599,7 +599,7 @@ function HistoryPanel({
   return (
     <div className="history-list">
       {facturas.map((factura) => {
-        const autorizado = factura.estado === "emitida" && /^\\d{14}$/.test(factura.cae || "");
+        const autorizado = factura.estado === "emitida" && /^\d{14}$/.test(factura.cae || "");
         const estado = autorizado
           ? "Autorizado"
           : factura.estado === "pendiente_verificacion"
@@ -614,7 +614,7 @@ function HistoryPanel({
           : "Factura";
         const fecha = factura.fecha_emision || factura.created_at;
         const fechaDate = fecha
-          ? new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(fecha) ? `${fecha}T12:00:00` : fecha)
+          ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? `${fecha}T12:00:00` : fecha)
           : null;
         const fechaLabel = fechaDate && !Number.isNaN(fechaDate.getTime())
           ? fechaDate.toLocaleDateString("es-AR")
