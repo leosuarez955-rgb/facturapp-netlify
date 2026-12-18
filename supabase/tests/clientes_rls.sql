@@ -71,7 +71,7 @@ begin
 end;
 $$;
 
-do $
+do $$
 declare
   affected integer;
 begin
