@@ -192,6 +192,35 @@ begin
     raise exception 'expected expired same-key interaction to be reclaimed, got %', v_result;
   end if;
 
+  -- A worker that lost its lease cannot complete or release the new worker's claim.
+  begin
+    perform public.complete_chat_interaction(
+      '33333333-3333-4333-8333-333333333333',
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-0000-4000-8000-000000000003',
+      repeat('d', 64),
+      v_token,
+      'old worker message',
+      'old worker response',
+      null,
+      false,
+      '{"ok":true}'::jsonb
+    );
+    raise exception 'stale worker unexpectedly completed';
+  exception when others then
+    if sqlerrm = 'stale worker unexpectedly completed' then
+      raise;
+    end if;
+  end;
+
+  if public.release_chat_interaction(
+    '33333333-3333-4333-8333-333333333333',
+    'aaaaaaaa-0000-4000-8000-000000000003',
+    v_token
+  ) then
+    raise exception 'stale worker unexpectedly released the new lease';
+  end if;
+
   -- Release after a recoverable provider failure allows a safe retry.
   perform public.release_chat_interaction(
     '33333333-3333-4333-8333-333333333333',
