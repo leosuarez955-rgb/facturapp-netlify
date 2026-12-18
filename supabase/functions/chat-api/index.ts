@@ -444,7 +444,7 @@ Deno.serve(async (req: Request) => {
     // 3. Procesar mensaje conversacional
     const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
     const message = typeof p?.mensaje === "string" ? p.mensaje.trim() : "";
-    const conversationId = typeof p?.conversacion_id === "string" ? p.conversacion_id : null;
+    let conversationId = typeof p?.conversacion_id === "string" ? p.conversacion_id : null;
     const interactionId = typeof p?.interaction_id === "string" ? p.interaction_id : "";
     if (!emisorId || !message) return response({ error: "emisor_id y mensaje son obligatorios." }, 400, origin);
     if (!ID_RE.test(emisorId) || (conversationId !== null && !ID_RE.test(conversationId)) || !UUID_RE.test(interactionId)) return response({ error: "Identificador inválido o falta la clave de interacción." }, 400, origin);
@@ -457,6 +457,19 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (emisorError || !emisor) return response({ error: "No tenés acceso a este emisor." }, 403, origin);
     if (emisor.activo === false) return response({ error: "El emisor está inactivo." }, 403, origin);
+
+    // A retry without a conversation id must resume the original conversation.
+    const priorInteraction = await admin.from("chat_interactions")
+      .select("conversation_id,emisor_id")
+      .eq("interaction_id", interactionId)
+      .maybeSingle();
+    if (priorInteraction.error) return response({ error: "No se pudo verificar la clave de interacción." }, 503, origin);
+    if (priorInteraction.data) {
+      if (priorInteraction.data.emisor_id !== emisorId) {
+        return response({ error: "La clave de interacción no es válida para este emisor." }, 409, origin);
+      }
+      conversationId = priorInteraction.data.conversation_id;
+    }
 
     let conv: any;
     if (conversationId) {
