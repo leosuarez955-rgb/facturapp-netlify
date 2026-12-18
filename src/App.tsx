@@ -339,7 +339,7 @@ function App() {
       : crypto.randomUUID();
     pendingInteractionRef.current = { requestKey, id: interactionId };
     try {
-      const result = await enviarMensaje(emisorId, message, conversationId, forceNewConversation, interactionId);
+      const result = await enviarMensaje(emisorId, message, interactionId, conversationId, forceNewConversation);
       if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
       if (result.conversacion_id) setConversationId(result.conversacion_id);
       setForceNewConversation(false);
