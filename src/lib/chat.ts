@@ -19,7 +19,7 @@ export type ResultadoChat = {
   importe_neto?: number | null;
   alicuota_iva?: number | null;
   importe_iva?: number | null;
-  importe_total?: number | null;
+  importe_total?: number | string | null;
   tipo_comprobante?: string | null;
   receptor?: { cuit?: string | null; dni?: string | null; razon_social?: string | null; condicion_iva?: string | null } | null;
   campos_faltantes?: unknown;
@@ -131,7 +131,12 @@ export function textoSeguro(value: unknown, fallback = ""): string {
 }
 
 export function numeroARS(value: unknown): string {
-  return typeof value === "number" && Number.isFinite(value)
-    ? new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(value)
+  const amount = typeof value === "number"
+    ? value
+    : typeof value === "string" && value.trim() !== ""
+    ? Number(value)
+    : Number.NaN;
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(amount)
     : "A confirmar";
 }
