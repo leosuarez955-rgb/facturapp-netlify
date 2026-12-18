@@ -53,6 +53,12 @@ export type MensajeGuardado = {
   created_at?: string;
 };
 
+export type BorradorGuardado = {
+  id: string;
+  created_at?: string;
+  pending_factura: ResultadoChat;
+};
+
 export type ConversacionRecuperada = {
   id: string;
   pending_factura: ResultadoChat | null;
@@ -127,6 +133,33 @@ export async function listarFacturas(emisorId: string): Promise<FacturaEmitida[]
     const record = asRecord(item);
     return Boolean(record && typeof record.id === "string" && record.id.length > 0);
   });
+}
+
+export async function listarBorradores(emisorId: string): Promise<BorradorGuardado[]> {
+  const data = await post({ action: "listar_borradores", emisor_id: emisorId });
+  if (!Array.isArray(data.borradores)) throw new Error("El servicio devolvió una lista de borradores inesperada.");
+  return data.borradores.flatMap((item): BorradorGuardado[] => {
+    const record = asRecord(item);
+    const pending = asRecord(record?.pending_factura);
+    if (!record || typeof record.id !== "string" || !pending) return [];
+    return [{ id: record.id, created_at: typeof record.created_at === "string" ? record.created_at : undefined, pending_factura: pending as ResultadoChat }];
+  });
+}
+
+export async function obtenerBorrador(emisorId: string, conversacionId: string): Promise<ConversacionRecuperada> {
+  const data = await post({ action: "obtener_borrador", emisor_id: emisorId, conversacion_id: conversacionId });
+  const conversation = asRecord(data.conversacion);
+  if (!conversation || typeof conversation.id !== "string" || !Array.isArray(conversation.mensajes)) {
+    throw new Error("El servicio devolvió un borrador inesperado.");
+  }
+  const pending = asRecord(conversation.pending_factura);
+  if (!pending) throw new Error("El borrador ya no está disponible.");
+  const mensajes = conversation.mensajes.flatMap((item): MensajeGuardado[] => {
+    const message = asRecord(item);
+    if (!message || typeof message.id !== "string" || typeof message.role !== "string" || typeof message.content !== "string") return [];
+    return [{ id: message.id, role: message.role, content: message.content, created_at: typeof message.created_at === "string" ? message.created_at : undefined }];
+  });
+  return { id: conversation.id, pending_factura: pending as ResultadoChat, mensajes };
 }
 
 export async function obtenerUltimaConversacion(emisorId: string): Promise<ConversacionRecuperada | null> {
