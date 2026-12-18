@@ -39,6 +39,20 @@ No desplegar la Edge Function antes de la migración: el código requiere `chat_
 - Intentar leer/escribir la tabla o ejecutar RPC desde `anon` o `authenticated`: debe ser denegado.
 - Repetir una solicitud de un emisor distinto con la misma clave: debe fallar sin revelar la respuesta original.
 
+## Cobertura automatizada incorporada
+
+`supabase/tests/chat_interactions_idempotency.sql` se ejecuta en un PostgreSQL efímero desde GitHub Actions. Cubre:
+- primer claim, duplicado activo y conflicto de payload;
+- bloqueo de claves distintas dentro de una conversación;
+- recuperación de lease vencido;
+- persistencia atómica de mensajes, borrador y respuesta;
+- replay sin duplicar mensajes;
+- fencing: un trabajador viejo no puede completar ni liberar la reserva de un trabajador nuevo;
+- liberación recuperable y nuevo claim;
+- RLS y permisos denegados a `anon` y `authenticated`.
+
+El pipeline también ejecuta pruebas Vitest, build TypeScript/Vite, chequeo de tipos de Edge Functions y verificación de que no haya claves privadas en el frontend. La suite PostgreSQL usa fixtures mínimos en un servicio descartable; no toca el proyecto Supabase real.
+
 ## Límites conocidos antes de producción
 
 - La clave se conserva en memoria de la pestaña. Si se recarga la página luego de un timeout, el usuario deberá reenviar manualmente el mismo mensaje; la clave puede no sobrevivir al cierre o recarga.
