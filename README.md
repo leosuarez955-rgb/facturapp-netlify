@@ -6,6 +6,7 @@ Frontend React + Vite para ayudar a monotributistas, profesionales independiente
 - Inicio de sesión con Supabase Auth.
 - Selección del emisor autorizado para la cuenta.
 - Asistente conversacional para preparar vistas previas de facturas y notas.
+- Recuperación de la última conversación web abierta y del borrador asociado.
 - Identificación de datos faltantes y presentación de importes estimados.
 - Consulta de solo lectura del historial de comprobantes registrados para el emisor.
 - **No emite comprobantes, no solicita CAE y no genera comprobantes fiscales válidos.**
