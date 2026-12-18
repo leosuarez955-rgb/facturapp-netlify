@@ -68,6 +68,7 @@ function App() {
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftsReload, setDraftsReload] = useState(0);
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
+  const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   function clearPendingInteraction(forEmisorId = emisorId) {
@@ -209,7 +210,8 @@ function App() {
 
   async function send(textOverride?: string, startNewConversation = false) {
     const message = (textOverride ?? draft).trim();
-    if (!message || !emisorId || sending) return;
+    if (!message || !emisorId || sendingRef.current) return;
+    sendingRef.current = true;
     setDraft("");
     setSending(true);
     setScreenError("");
@@ -262,11 +264,16 @@ function App() {
       setDraft(message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
 
   function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    if (sendingRef.current) {
+      setScreenError("Esperá a que termine la respuesta actual antes de iniciar una factura desde la agenda.");
+      return;
+    }
     const details = [
       `Nombre o razón social: ${client.nombre}`,
       `CUIT: ${client.cuit || "pendiente de informar"}`,
@@ -622,7 +629,7 @@ function App() {
                 <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
