@@ -271,12 +271,12 @@ function App() {
       `Nombre o razón social: ${client.nombre}`,
       `CUIT: ${client.cuit || "pendiente de informar"}`,
       `Condición frente al IVA: ${client.condicion_iva || "pendiente de informar"}`,
-    ].join("\\n");
+    ].join("\n");
     const message = [
       "Quiero preparar una factura para este cliente de mi agenda. Usá estos datos como datos del receptor y no inventes los que falten:",
       details,
       "Todavía faltan el monto y la descripción del producto o servicio. Pedime esos dos datos antes de preparar el borrador.",
-    ].join("\\n\\n");
+    ].join("\n\n");
     clearPendingInteraction();
     setLines([]);
     setConversationId(undefined);
