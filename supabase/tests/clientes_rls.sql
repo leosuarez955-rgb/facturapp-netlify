@@ -2,6 +2,7 @@
 -- Runs against an isolated PostgreSQL service in CI; never touches production data.
 
 create schema auth;
+create role anon nologin;
 create role authenticated nologin;
 create or replace function auth.uid()
 returns uuid
@@ -28,7 +29,7 @@ insert into public.emisores (id, owner_user_id) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222');
 
-\ir ../proposals/agenda_clientes.sql
+\ir ../migrations/20261218193000_agenda_clientes.sql
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
