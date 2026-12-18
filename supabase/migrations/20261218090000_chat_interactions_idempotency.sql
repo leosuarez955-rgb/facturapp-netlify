@@ -13,7 +13,7 @@ create table if not exists public.chat_interactions (
   response jsonb,
   created_at timestamptz not null default pg_catalog.now(),
   updated_at timestamptz not null default pg_catalog.now(),
-  primary key (conversation_id, interaction_id),
+  primary key (interaction_id),
   check (
     (status = 'completed' and response is not null and lease_token is null and lease_until is null)
     or
@@ -65,15 +65,15 @@ begin
   ) values (
     p_conversation_id, p_interaction_id, p_emisor_id, p_payload_hash, 'retryable'
   )
-  on conflict (conversation_id, interaction_id) do nothing;
+  on conflict (interaction_id) do nothing;
 
   select * into v_interaction
   from public.chat_interactions
-  where conversation_id = p_conversation_id
-    and interaction_id = p_interaction_id
+  where interaction_id = p_interaction_id
   for update;
 
   if v_interaction.emisor_id <> p_emisor_id
+     or v_interaction.conversation_id <> p_conversation_id
      or v_interaction.payload_hash <> p_payload_hash then
     return pg_catalog.jsonb_build_object('status', 'key_conflict');
   end if;
