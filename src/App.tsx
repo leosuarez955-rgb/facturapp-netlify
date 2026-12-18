@@ -15,7 +15,7 @@ import {
   FileText,
 } from "lucide-react";
 import { configReady, supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, numeroARS, textoSeguro } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 
 type ChatLine = {
@@ -180,6 +180,7 @@ function App() {
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [draft, setDraft] = useState("");
   const [conversationId, setConversationId] = useState<string>();
+  const [forceNewConversation, setForceNewConversation] = useState(false);
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
   const [screenError, setScreenError] = useState("");
@@ -242,6 +243,47 @@ function App() {
   }, [session?.access_token]);
 
   useEffect(() => {
+    if (!session || !emisorId || forceNewConversation) return;
+    let active = true;
+    obtenerUltimaConversacion(emisorId)
+      .then((conversation) => {
+        if (!active) return;
+        if (!conversation) {
+          setConversationId(undefined);
+          setLines([]);
+          return;
+        }
+        setConversationId(conversation.id);
+        let lastAssistantId: string | undefined;
+        for (const message of conversation.mensajes) {
+          if (message.role === "assistant") lastAssistantId = message.id;
+        }
+        const restoredLines: ChatLine[] = conversation.mensajes.map((message) => ({
+          id: message.id,
+          role: message.role === "user" ? "user" : "assistant",
+          text: message.content,
+          ...(conversation.pending_factura && message.id === lastAssistantId
+            ? {
+                response: {
+                  ok: true,
+                  conversacion_id: conversation.id,
+                  resultado: conversation.pending_factura,
+                  capacidades: { borrador: true, confirmacion: false, emision: false }
+                } satisfies RespuestaChat
+              }
+            : {})
+        }));
+        setLines(restoredLines);
+      })
+      .catch((error) => {
+        if (active) setScreenError(getError(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.access_token, emisorId, forceNewConversation]);
+
+  useEffect(() => {
     if (activeView !== "historial" || !emisorId) return;
     let active = true;
     setLoadingFacturas(true);
@@ -274,8 +316,9 @@ function App() {
     const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
     setLines((prev) => [...prev, userLine]);
     try {
-      const result = await enviarMensaje(emisorId, message, conversationId);
+      const result = await enviarMensaje(emisorId, message, conversationId, forceNewConversation);
       if (result.conversacion_id) setConversationId(result.conversacion_id);
+      setForceNewConversation(false);
       const parsed = result.resultado;
       const assistantText = textoSeguro(
         parsed?.mensaje_para_usuario,
@@ -293,6 +336,7 @@ function App() {
     await supabase.auth.signOut();
     setLines([]);
     setConversationId(undefined);
+    setForceNewConversation(false);
   }
 
   if (!sessionReady) {
@@ -347,6 +391,7 @@ function App() {
                 setEmisorId(e.target.value);
                 setLines([]);
                 setConversationId(undefined);
+                setForceNewConversation(false);
               }}
               disabled={!emisores.length}
               aria-label="Seleccionar emisor"
@@ -414,6 +459,8 @@ function App() {
             onClick={() => {
               setLines([]);
               setConversationId(undefined);
+              setForceNewConversation(true);
+              setActiveView("asistente");
             }}
           >
             Nueva operación
