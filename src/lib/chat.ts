@@ -22,6 +22,7 @@ export type ResultadoChat = {
   fecha_servicio_desde?: string | null;
   fecha_servicio_hasta?: string | null;
   fecha_vencimiento_pago?: string | null;
+  moneda?: "PES" | "USD" | "EUR" | "OTRA" | null;
   importe_neto?: number | null;
   alicuota_iva?: number | null;
   importe_iva?: number | null;
