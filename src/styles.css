@@ -1100,7 +1100,7 @@ select {
 /* Navegación del prototipo */
 .side-nav {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   margin: 14px 0;
 }
@@ -1116,7 +1116,7 @@ select {
   border-radius: 9px;
   background: var(--panel);
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 650;
 }
 
