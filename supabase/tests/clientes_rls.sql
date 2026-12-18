@@ -90,7 +90,7 @@ begin
     raise exception 'User A client was modified by cross-owner UPDATE';
   end if;
 end;
-$;
+$$;
 
 reset role;
 set role authenticated;
