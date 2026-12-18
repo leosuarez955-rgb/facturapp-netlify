@@ -680,9 +680,18 @@ Deno.serve(async (req: Request) => {
 
     if (typeof result.concepto === "string" &&
       (/^factura\s+[abc]\s+para\s+/i.test(result.concepto.trim()) ||
-       /^descripci[oó]n real de lo vendido o del servicio$/i.test(result.concepto.trim()))) {
+       /^descripci[oó]n real de lo vendido o del servicio$/i.test(result.concepto.trim()) ||
+       /^(servicio|servicios|prestaci[oó]n de servicios|trabajo|producto|venta|bien|mercader[ií]a)$/i.test(result.concepto.trim()))) {
       result.concepto = null;
     }
+
+    // Remove stale model-generated missing flags when the corresponding value is already present.
+    result.campos_faltantes = result.campos_faltantes.filter((field: string) => {
+      if (field === "concepto" && result.concepto) return false;
+      if (field === "receptor.razon_social" && result.receptor?.razon_social) return false;
+      if (field === "receptor.condicion_iva" && result.receptor?.condicion_iva) return false;
+      return true;
+    });
 
     const problems = draftProblems(result, emisor);
     if (problems.length) {
