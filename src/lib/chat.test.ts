@@ -10,6 +10,7 @@ describe("normalización defensiva de datos del chat", () => {
   });
   it("formatea importes finitos y rechaza valores inválidos", () => {
     expect(numeroARS(1250)).toContain("1.250");
+    expect(numeroARS("1250")).toContain("1.250");
     expect(numeroARS(null)).toBe("A confirmar");
     expect(numeroARS(Number.NaN)).toBe("A confirmar");
   });
