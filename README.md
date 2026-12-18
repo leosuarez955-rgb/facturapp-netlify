@@ -24,7 +24,7 @@ Frontend React + Vite para ayudar a monotributistas, profesionales independiente
 ## Seguridad y despliegue
 El frontend ya no expone una acción para confirmar o emitir facturas. Sin embargo, esto **no sustituye un bloqueo del lado del servidor**.
 
-La auditoría del backend desplegado detectó que `emitir-factura` todavía admite una vía de acceso con JWT de usuario. Antes de publicar esta versión como prototipo de uso externo, esa vía debe cerrarse en la Edge Function y debe verificarse que solo el flujo interno autorizado pueda invocarla. También debe revisarse el circuito de confirmación de `chat-api`.
+La auditoría del backend desplegado detectó que `emitir-factura` admitía una vía de acceso con JWT de usuario y que `chat-api` ejecutaba una ruta de confirmación que consumía el borrador antes de emitir. Esta rama incorpora correcciones de código para rechazar la emisión directa desde sesiones de usuario y deshabilitar la confirmación en `chat-api`. **Estas correcciones todavía no están desplegadas en Supabase.** Antes de publicar esta versión como prototipo de uso externo, hay que revisar y desplegar de forma controlada esas funciones, y verificar que solo el flujo interno autorizado pueda invocar el emisor.
 
 No desplegar esta rama a producción hasta completar esa corrección del backend y validar autenticación, propiedad del emisor y RLS. Mantener secretos exclusivamente en Supabase. No deshabilitar CORS como solución de seguridad.
 
