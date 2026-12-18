@@ -71,18 +71,26 @@ begin
 end;
 $$;
 
-do $$
+do $
+declare
+  affected integer;
 begin
-  begin
-    update public.clientes
-       set emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-     where nombre = 'Cliente A';
-    raise exception 'Cross-owner UPDATE unexpectedly succeeded';
-  exception
-    when insufficient_privilege then null;
-  end;
+  update public.clientes
+     set emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+   where nombre = 'Cliente A';
+  get diagnostics affected = row_count;
+  if affected <> 0 then
+    raise exception 'Cross-owner UPDATE unexpectedly changed a row';
+  end if;
+  if not exists (
+    select 1 from public.clientes
+    where nombre = 'Cliente A'
+      and emisor_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) then
+    raise exception 'User A client was modified by cross-owner UPDATE';
+  end if;
 end;
-$$;
+$;
 
 reset role;
 set role authenticated;
