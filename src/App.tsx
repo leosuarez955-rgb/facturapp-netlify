@@ -5,7 +5,6 @@ import {
   Building2,
   CheckCircle2,
   CircleAlert,
-  Download,
   LogOut,
   MessageCircle,
   Send,
@@ -16,9 +15,8 @@ import {
   FileText,
 } from "lucide-react";
 import { configReady, supabase } from "./lib/supabase";
-import { confirmarFactura, enviarMensaje, listarEmisores, numeroARS, textoSeguro } from "./lib/chat";
-import type { Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
-import { abrirComprobantePdf } from "./lib/comprobantePdf";
+import { enviarMensaje, listarEmisores, numeroARS, textoSeguro } from "./lib/chat";
+import type { Emisor, RespuestaChat } from "./lib/chat";
 
 type ChatLine = {
   id: string;
@@ -77,7 +75,7 @@ function AuthScreen() {
         </div>
         <p className="eyebrow">FACTURACIÓN ELECTRÓNICA · ARCA</p>
         <h1>Facturapp</h1>
-        <p className="muted">Emití y gestioná tus comprobantes fiscales con validación previa y respaldo contable.</p>
+        <p className="muted">Prepará tus comprobantes y organizá tu información fiscal de manera sencilla.</p>
 
         <div className="auth-tabs">
           <button
@@ -266,15 +264,6 @@ function App() {
     }
   }
 
-  async function handleConfirm(targetConvId: string): Promise<RespuestaChat> {
-    if (!emisorId) throw new Error("Seleccioná un emisor antes de confirmar.");
-    const res = await confirmarFactura(emisorId, targetConvId);
-    if (res.mensaje) {
-      setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: res.mensaje! }]);
-    }
-    return res;
-  }
-
   async function logout() {
     await supabase.auth.signOut();
     setLines([]);
@@ -373,7 +362,7 @@ function App() {
 
           <div className="side-tip">
             <ShieldCheck size={16} />
-            <p>Operación auditada: cada emisión solicita autorización CAE directamente ante los servidores de ARCA.</p>
+            <p>En esta versión podés preparar y revisar borradores. No se emiten comprobantes ni se solicita el CAE.</p>
           </div>
 
           <button
@@ -394,8 +383,8 @@ function App() {
               <MessageCircle size={19} />
             </div>
             <div>
-              <h2>Mesa de emisión</h2>
-              <p>Indicá los datos del comprobante que necesitás emitir.</p>
+              <h2>Asistente de facturación</h2>
+              <p>Contanos qué necesitás facturar y te ayudamos a preparar el borrador.</p>
             </div>
             <span className="status-pill">
               <span className="dot" /> Servicio activo
@@ -429,13 +418,12 @@ function App() {
                 <div className="welcome-icon">
                   <FileText size={26} />
                 </div>
-                <h3>¿Qué comprobante necesitás emitir?</h3>
+                <h3>¿Qué necesitás preparar?</h3>
                 <p>
-                  Describí cliente, concepto e importe. Prepararé la vista previa fiscal para que la revises antes de
-                  solicitar el CAE.
+                  Describí cliente, concepto e importe. Prepararé una vista previa para que revises los datos. No se enviará a ARCA.
                 </p>
                 <div className="quick-actions">
-                  {["Preparar una factura", "Consultar requisitos de emisión", "Emitir nota de crédito"].map((text) => (
+                  {["Preparar una factura", "Consultar requisitos", "Preparar una nota de crédito"].map((text) => (
                     <button key={text} type="button" onClick={() => void send(text)} disabled={!emisorId || sending}>
                       {text}
                     </button>
@@ -458,7 +446,7 @@ function App() {
                 <div className="message-content">
                   <div className="bubble">{line.text}</div>
                   {line.response?.resultado && (
-                    <DraftCard response={line.response} emisor={currentEmisor} onConfirm={handleConfirm} />
+                    <DraftCard response={line.response} />
                   )}
                 </div>
               </div>
@@ -510,7 +498,7 @@ function App() {
           </form>
 
           <p className="disclaimer">
-            <ShieldCheck size={14} /> Confirmación explícita requerida antes de emitir ante ARCA.
+            <ShieldCheck size={14} /> Prototipo: solo prepara borradores. No autoriza ni emite comprobantes ante ARCA.
           </p>
         </section>
       </main>
@@ -518,97 +506,32 @@ function App() {
   );
 }
 
-function DraftCard({
-  response,
-  emisor,
-  onConfirm,
-}: {
-  response: RespuestaChat;
-  emisor?: Emisor;
-  onConfirm: (convId: string) => Promise<RespuestaChat>;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const [emittedFactura, setEmittedFactura] = useState<FacturaEmitida | null>(null);
-  const [estadoEmision, setEstadoEmision] = useState<string | null>(null);
-  const [confirmError, setConfirmError] = useState("");
-
+function DraftCard({ response }: { response: RespuestaChat }) {
   const result = response.resultado;
   if (!result || typeof result !== "object") return null;
 
   const receptor = result.receptor && typeof result.receptor === "object" ? result.receptor : {};
   const missing = Array.isArray(result.campos_faltantes)
-    ? result.campos_faltantes.filter((v): v is string => typeof v === "string")
+    ? result.campos_faltantes.filter((value): value is string => typeof value === "string")
     : [];
 
-  const canEmit = Boolean(
-    response.capacidades?.emision &&
-      result.accion === "emitir_factura" &&
-      result.requiere_confirmacion &&
-      missing.length === 0 &&
-      response.conversacion_id &&
-      !emittedFactura &&
-      estadoEmision !== "pendiente_verificacion"
-  );
-
-  async function clickConfirm() {
-    if (!canEmit || confirming || !response.conversacion_id) return;
-    setConfirming(true);
-    setConfirmError("");
-    try {
-      const res = await onConfirm(response.conversacion_id);
-      setEstadoEmision(res.estado || "emitida");
-      if (res.factura) setEmittedFactura(res.factura);
-    } catch (err) {
-      setConfirmError(getError(err));
-    } finally {
-      setConfirming(false);
-    }
-  }
-
-  const isAuthorized = Boolean(emittedFactura?.cae);
-  const badgeClass = isAuthorized
-    ? "draft-tag authorized"
-    : estadoEmision === "pendiente_verificacion"
-    ? "draft-tag pending"
-    : canEmit
-    ? "draft-tag ready"
-    : "draft-tag incomplete";
-
-  const badgeText = isAuthorized
-    ? "Autorizado ARCA"
-    : estadoEmision === "pendiente_verificacion"
-    ? "Verificando en ARCA"
-    : canEmit
-    ? "Listo para confirmar"
-    : "Datos incompletos";
-
   return (
-    <div className={`draft-card ${isAuthorized ? "is-authorized" : ""}`}>
+    <div className="draft-card">
       <div className="draft-title">
         <div className="draft-title-left">
           <span className="letra-badge">{textoSeguro(result.tipo_comprobante, "?")}</span>
           <div>
-            <strong>{isAuthorized ? "Comprobante autorizado" : "Vista previa fiscal"}</strong>
-            {emittedFactura?.numero_comprobante ? (
-              <small className="mono">
-                PV {String(emittedFactura.punto_venta ?? 1).padStart(4, "0")} · Nº{" "}
-                {String(emittedFactura.numero_comprobante).padStart(8, "0")}
-              </small>
-            ) : (
-              <small>Borrador sujeto a confirmación</small>
-            )}
+            <strong>Vista previa del borrador</strong>
+            <small>No es un comprobante autorizado</small>
           </div>
         </div>
-        <span className={badgeClass}>{badgeText}</span>
+        <span className="draft-tag incomplete">Borrador</span>
       </div>
 
       <div className="draft-grid">
         <div>
           <span>COMPROBANTE</span>
-          <strong>
-            Tipo {textoSeguro(result.tipo_comprobante, "A definir")}
-            {emittedFactura?.numero_comprobante ? ` · Nº ${emittedFactura.numero_comprobante}` : ""}
-          </strong>
+          <strong>Tipo {textoSeguro(result.tipo_comprobante, "A definir")}</strong>
         </div>
         <div>
           <span>CONCEPTO</span>
@@ -622,83 +545,26 @@ function DraftCard({
       </div>
 
       <div className="amount-row">
-        <span>Total del comprobante</span>
+        <span>Total estimado</span>
         <strong className="mono">{numeroARS(result.importe_total)}</strong>
       </div>
 
-      {emittedFactura?.cae && (
-        <div className="notice success" style={{ marginTop: "0.75rem" }}>
-          <CheckCircle2 size={17} />
-          <span className="mono">
-            <strong>CAE:</strong> {emittedFactura.cae} · <strong>Vto:</strong> {emittedFactura.cae_vencimiento || "-"}
-          </span>
-        </div>
-      )}
-
-      {confirmError && (
-        <div className="notice error" style={{ marginTop: "0.75rem" }}>
-          <CircleAlert size={17} />
-          <span>{confirmError}</span>
-        </div>
-      )}
-
       {missing.length > 0 && (
         <div className="missing">
-          <strong>Datos pendientes para habilitar emisión</strong>
+          <strong>Datos que faltan</strong>
           <ul>
-            {missing.slice(0, 8).map((v, i) => (
-              <li key={`${v}-${i}`}>{v}</li>
+            {missing.slice(0, 8).map((value, index) => (
+              <li key={`${value}-${index}`}>{value}</li>
             ))}
           </ul>
         </div>
       )}
 
-      <div className="draft-footer">
-        <span>
-          <ShieldCheck size={15} />{" "}
-          {isAuthorized
-            ? "CAE registrado en ARCA"
-            : canEmit
-            ? "Verificá importes y receptor antes de confirmar"
-            : "Completá los datos faltantes"}
-        </span>
-
-        {isAuthorized ? (
-          <button
-            type="button"
-            className="primary-btn"
-            onClick={() =>
-              abrirComprobantePdf({
-                emisor: emisor ?? { id: "" },
-                factura: emittedFactura!,
-                resultado: result,
-              })
-            }
-          >
-            <Download size={15} /> Descargar PDF
-          </button>
-        ) : canEmit ? (
-          <button
-            type="button"
-            onClick={() => void clickConfirm()}
-            disabled={confirming}
-            className="primary-btn"
-          >
-            {confirming ? "Autorizando en ARCA…" : "Confirmar y emitir en ARCA"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="outline-btn"
-            disabled
-            title="Completá los datos requeridos para habilitar la emisión"
-          >
-            {estadoEmision === "pendiente_verificacion" ? "Verificando…" : "Completá los datos"}
-          </button>
-        )}
+      <div className="notice" style={{ marginTop: "0.75rem" }}>
+        <ShieldCheck size={17} />
+        <span>Revisá los datos. Este borrador no tiene número, CAE ni validez fiscal.</span>
       </div>
     </div>
   );
 }
-
 export default App;
