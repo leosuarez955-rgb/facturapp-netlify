@@ -207,7 +207,7 @@ function App() {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
   }, [lines, sending]);
 
-  async function send(textOverride?: string) {
+  async function send(textOverride?: string, startNewConversation = false) {
     const message = (textOverride ?? draft).trim();
     if (!message || !emisorId || sending) return;
     setDraft("");
@@ -217,7 +217,7 @@ function App() {
     setLines((prev) => [...prev, userLine]);
     // Do not store the message or other personal data in browser storage.
     // The fingerprint lets the same uncertain request reuse its UUID after reload.
-    const requestKey = JSON.stringify([emisorId, forceNewConversation, message]);
+    const requestKey = JSON.stringify([emisorId, forceNewConversation || startNewConversation, message]);
     const fingerprint = await hashInteractionRequest(requestKey);
     const storageKey = `facturapp:pending-interaction:${emisorId}`;
     let storedInteractionId: string | null = null;
@@ -240,7 +240,7 @@ function App() {
       // Storage may be unavailable; do not block sending the message.
     }
     try {
-      const result = await enviarMensaje(emisorId, message, interactionId, conversationId, forceNewConversation);
+      const result = await enviarMensaje(emisorId, message, interactionId, startNewConversation ? undefined : conversationId, forceNewConversation || startNewConversation);
       if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
       try {
         const raw = sessionStorage.getItem(storageKey);
@@ -264,6 +264,25 @@ function App() {
     } finally {
       setSending(false);
     }
+  }
+
+  function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    const details = [
+      `Nombre o razón social: ${client.nombre}`,
+      `CUIT: ${client.cuit || "pendiente de informar"}`,
+      `Condición frente al IVA: ${client.condicion_iva || "pendiente de informar"}`,
+    ].join("\\n");
+    const message = [
+      "Quiero preparar una factura para este cliente de mi agenda. Usá estos datos como datos del receptor y no inventes los que falten:",
+      details,
+      "Todavía faltan el monto y la descripción del producto o servicio. Pedime esos dos datos antes de preparar el borrador.",
+    ].join("\\n\\n");
+    clearPendingInteraction();
+    setLines([]);
+    setConversationId(undefined);
+    setForceNewConversation(true);
+    setActiveView("asistente");
+    void send(message, true);
   }
 
   async function deleteSavedDraft(id: string) {
