@@ -28,12 +28,12 @@ type FormState = {
 const emptyForm: FormState = { nombre: "", cuit: "", condicion_iva: "", email: "", telefono: "", notas: "" };
 
 function normalizeCuit(value: string): string {
-  return value.replace(/\\D/g, "");
+  return value.replace(/\D/g, "");
 }
 
 function validCuit(value: string): boolean {
   const cuit = normalizeCuit(value);
-  if (!/^\\d{11}$/.test(cuit)) return false;
+  if (!/^\d{11}$/.test(cuit)) return false;
   const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
   const sum = weights.reduce((total, weight, index) => total + Number(cuit[index]) * weight, 0);
   const remainder = 11 - (sum % 11);
