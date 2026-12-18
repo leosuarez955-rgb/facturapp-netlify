@@ -41,7 +41,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions
         run: |
-          deno check supabase/functions/chat-api/index.ts
-          deno check supabase/functions/emitir-factura/index.ts
-          deno check supabase/functions/verificar-pendientes/index.ts
-          deno check supabase/functions/wsaa-token/index.ts
+          deno check --node-modules-dir=auto supabase/functions/chat-api/index.ts
+          deno check --node-modules-dir=auto supabase/functions/emitir-factura/index.ts
+          deno check --node-modules-dir=auto supabase/functions/verificar-pendientes/index.ts
+          deno check --node-modules-dir=auto supabase/functions/wsaa-token/index.ts
