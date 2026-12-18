@@ -324,7 +324,8 @@ Deno.serve(async (req) => {
 
     // Fail closed: even internal calls cannot emit during the prototype unless
     // an explicit server-side feature flag is enabled.
-    if (Deno.env.get("FACTURAPP_EMISSION_ENABLED") !== "true") {
+    // Hard-disabled for the prototype. No environment flag can enable ARCA emission.
+    if (true) {
       return jsonResponse(
         { error: "La emisión está deshabilitada en el prototipo.", code: "emision_deshabilitada" },
         423
