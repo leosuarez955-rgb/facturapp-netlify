@@ -195,6 +195,7 @@ function App() {
   const [borradoresError, setBorradoresError] = useState("");
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
   const [draftsReload, setDraftsReload] = useState(0);
+  const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -332,8 +333,14 @@ function App() {
     setScreenError("");
     const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
     setLines((prev) => [...prev, userLine]);
+    const requestKey = JSON.stringify([emisorId, conversationId ?? null, forceNewConversation, message]);
+    const interactionId = pendingInteractionRef.current?.requestKey === requestKey
+      ? pendingInteractionRef.current.id
+      : crypto.randomUUID();
+    pendingInteractionRef.current = { requestKey, id: interactionId };
     try {
-      const result = await enviarMensaje(emisorId, message, conversationId, forceNewConversation);
+      const result = await enviarMensaje(emisorId, message, conversationId, forceNewConversation, interactionId);
+      if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
       if (result.conversacion_id) setConversationId(result.conversacion_id);
       setForceNewConversation(false);
       const parsed = result.resultado;
