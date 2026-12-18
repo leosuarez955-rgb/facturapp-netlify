@@ -24,6 +24,11 @@ create table if not exists public.chat_interactions (
 create index if not exists chat_interactions_emisor_created_idx
   on public.chat_interactions (emisor_id, created_at desc);
 
+-- A conversation processes only one distinct message at a time.
+create unique index if not exists chat_interactions_one_processing_per_conversation
+  on public.chat_interactions (conversation_id)
+  where status = 'processing';
+
 alter table public.chat_interactions enable row level security;
 revoke all on table public.chat_interactions from public, anon, authenticated;
 grant select, insert, update, delete on public.chat_interactions to service_role;
@@ -87,13 +92,21 @@ begin
     return pg_catalog.jsonb_build_object('status', 'processing');
   end if;
 
+  if exists (
+    select 1 from public.chat_interactions
+    where conversation_id = p_conversation_id
+      and status = 'processing'
+      and interaction_id <> p_interaction_id
+  ) then
+    return pg_catalog.jsonb_build_object('status', 'busy');
+  end if;
+
   update public.chat_interactions
   set status = 'processing',
       lease_token = p_lease_token,
       lease_until = pg_catalog.now() + interval '90 seconds',
       updated_at = pg_catalog.now()
-  where conversation_id = p_conversation_id
-    and interaction_id = p_interaction_id;
+  where interaction_id = p_interaction_id;
 
   return pg_catalog.jsonb_build_object('status', 'claimed');
 end;
