@@ -444,7 +444,7 @@ function App() {
               <p>Contanos qué necesitás facturar y te ayudamos a preparar el borrador.</p>
             </div>
             <span className="status-pill">
-              <span className="dot" /> Servicio activo
+              <span className="dot" /> Modo borrador
             </span>
           </div>
 
