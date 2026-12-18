@@ -23,3 +23,25 @@ jobs:
         run: npm test
       - name: Build frontend
         run: npm run build
+      - name: Check that private server keys are absent from frontend
+        run: |
+          if grep -R -n -E 'SUPABASE_SERVICE_ROLE_KEY|service_role' src; then
+            echo "A private Supabase key reference was found in frontend source."
+            exit 1
+          fi
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: |
+          deno check supabase/functions/chat-api/index.ts
+          deno check supabase/functions/emitir-factura/index.ts
+          deno check supabase/functions/verificar-pendientes/index.ts
+          deno check supabase/functions/wsaa-token/index.ts
