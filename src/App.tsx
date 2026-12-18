@@ -613,8 +613,11 @@ function HistoryPanel({
           ? "Nota de débito"
           : "Factura";
         const fecha = factura.fecha_emision || factura.created_at;
-        const fechaLabel = fecha && !Number.isNaN(new Date(fecha).getTime())
-          ? new Date(fecha).toLocaleDateString("es-AR")
+        const fechaDate = fecha
+          ? new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(fecha) ? `${fecha}T12:00:00` : fecha)
+          : null;
+        const fechaLabel = fechaDate && !Number.isNaN(fechaDate.getTime())
+          ? fechaDate.toLocaleDateString("es-AR")
           : "Fecha no informada";
 
         return (
