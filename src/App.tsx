@@ -13,10 +13,11 @@ import {
   UserRound,
   LoaderCircle,
   FileText,
+  ClipboardList,
 } from "lucide-react";
 import { configReady, supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
-import type { Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 
 type ChatLine = {
   id: string;
@@ -184,11 +185,15 @@ function App() {
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
   const [screenError, setScreenError] = useState("");
-  const [activeView, setActiveView] = useState<"asistente" | "historial">("asistente");
+  const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores">("asistente");
   const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
   const [loadingFacturas, setLoadingFacturas] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [historyReload, setHistoryReload] = useState(0);
+  const [borradores, setBorradores] = useState<BorradorGuardado[]>([]);
+  const [loadingBorradores, setLoadingBorradores] = useState(false);
+  const [borradoresError, setBorradoresError] = useState("");
+  const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -283,6 +288,17 @@ function App() {
   }, [session?.access_token, emisorId, forceNewConversation]);
 
   useEffect(() => {
+    if (activeView !== "borradores" || !emisorId) return;
+    let active = true;
+    setLoadingBorradores(true);
+    setBorradoresError("");
+    listarBorradores(emisorId)
+      .then((items) => { if (active) setBorradores(items); })
+      .catch((error) => { if (active) setBorradoresError(getError(error)); })
+      .finally(() => { if (active) setLoadingBorradores(false); });
+    return () => { active = false; };
+  }, [activeView, emisorId]);
+  useEffect(() => {
     if (activeView !== "historial" || !emisorId) return;
     let active = true;
     setLoadingFacturas(true);
@@ -331,6 +347,33 @@ function App() {
     }
   }
 
+  async function openSavedDraft(id: string) {
+    if (!emisorId || openingDraftId) return;
+    setOpeningDraftId(id);
+    setBorradoresError("");
+    try {
+      const conversation = await obtenerBorrador(emisorId, id);
+      setConversationId(conversation.id);
+      setForceNewConversation(false);
+      const restored: ChatLine[] = conversation.mensajes.map((message) => ({
+        id: message.id,
+        role: message.role === "user" ? "user" : "assistant",
+        text: message.content,
+      }));
+      restored.push({
+        id: "borrador-" + conversation.id,
+        role: "assistant",
+        text: "Abrí este borrador guardado. Podés continuar la conversación y revisar sus datos; todavía no se envía a ARCA.",
+        response: { ok: true, conversacion_id: conversation.id, resultado: conversation.pending_factura, capacidades: { borrador: true, confirmacion: false, emision: false } },
+      });
+      setLines(restored);
+      setActiveView("asistente");
+    } catch (error) {
+      setBorradoresError(getError(error));
+    } finally {
+      setOpeningDraftId(null);
+    }
+  }
   async function logout() {
     await supabase.auth.signOut();
     setLines([]);
@@ -436,6 +479,14 @@ function App() {
               onClick={() => setActiveView("asistente")}
             >
               <MessageCircle size={15} /> Asistente
+            </button>
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "borradores" ? "active" : ""}`}
+              onClick={() => setActiveView("borradores")}
+              disabled={!emisorId}
+            >
+              <ClipboardList size={15} /> Borradores
             </button>
             <button
               type="button"
@@ -610,6 +661,41 @@ function App() {
               </button>
             </div>
             <HistoryPanel facturas={facturas} loading={loadingFacturas} error={historyError} />
+          </section>
+        )}
+        {activeView === "borradores" && (
+          <section className="chat-panel history-panel">
+            <div className="chat-heading">
+              <div className="heading-icon"><ClipboardList size={19} /></div>
+              <div>
+                <h2>Mis borradores</h2>
+                <p>Preparaciones guardadas que todavía no fueron enviadas a ARCA.</p>
+              </div>
+              <button type="button" className="outline-btn history-refresh" onClick={() => setActiveView("borradores")} disabled={loadingBorradores}>Actualizar</button>
+            </div>
+            {loadingBorradores ? (
+              <div className="history-empty"><LoaderCircle className="spin" size={22} /> Cargando borradores…</div>
+            ) : borradoresError ? (
+              <div className="history-empty"><CircleAlert size={20} /> {borradoresError}</div>
+            ) : borradores.length === 0 ? (
+              <div className="history-empty"><ClipboardList size={24} /><strong>No hay borradores guardados</strong><span>Cuando prepares una factura con datos completos, aparecerá aquí para que puedas recuperarla.</span></div>
+            ) : (
+              <div className="history-list">
+                {borradores.map((item) => {
+                  const f = item.pending_factura;
+                  const tipo = f.tipo_operacion === "nota_credito" ? "Nota de crédito" : f.tipo_operacion === "nota_debito" ? "Nota de débito" : "Factura";
+                  const receptor = f.receptor?.razon_social || f.receptor?.condicion_iva || "Receptor sin identificar";
+                  const fecha = item.created_at ? new Date(item.created_at).toLocaleString("es-AR") : "Fecha no informada";
+                  return (
+                    <article className="history-card" key={item.id}>
+                      <div className="history-card-head"><div><strong>{tipo} {f.tipo_comprobante || ""}</strong><small>{receptor}</small></div><span className="history-status pending">Borrador</span></div>
+                      <div className="history-card-body"><span>{textoSeguro(f.concepto, "Concepto pendiente")}</span><span>{numeroARS(f.importe_total)}</span></div>
+                      <div className="history-card-foot"><small>{fecha}</small><button type="button" className="text-btn" onClick={() => void openSavedDraft(item.id)} disabled={openingDraftId !== null}>{openingDraftId === item.id ? "Abriendo…" : "Abrir borrador"}</button></div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
         )}
       </main>
