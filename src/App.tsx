@@ -622,7 +622,7 @@ function App() {
                 <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
