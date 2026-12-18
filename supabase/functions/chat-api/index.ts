@@ -475,12 +475,11 @@ Deno.serve(async (req: Request) => {
     let conv: any;
     if (conversationId) {
       const { data, error } = await admin.from("conversaciones")
-        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
+        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta,estado")
         .eq("id", conversationId)
         .eq("emisor_id", emisorId)
         .eq("telefono", "web:" + auth.user.id)
         .eq("canal", "web")
-        .eq("estado", "abierta")
         .maybeSingle();
       if (error || !data) return response({ error: "La conversación no existe o no pertenece al emisor." }, 404, origin);
       conv = data;
@@ -647,7 +646,8 @@ Deno.serve(async (req: Request) => {
       ? result.mensaje_para_usuario.trim()
       : "Procesé tu mensaje. Revisá los datos antes de continuar.";
 
-    const keepPending = result.accion === "consulta" || result.accion === "otra_operacion";
+    // An incomplete follow-up must not erase a previously saved draft.
+    const keepPending = result.accion !== "emitir_factura" && result.accion !== "info_faltante";
     const output = {
       ok: true,
       conversacion_id: conv.id,
