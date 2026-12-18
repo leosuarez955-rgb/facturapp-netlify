@@ -194,6 +194,7 @@ function App() {
   const [loadingBorradores, setLoadingBorradores] = useState(false);
   const [borradoresError, setBorradoresError] = useState("");
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
+  const [draftsReload, setDraftsReload] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -671,7 +672,7 @@ function App() {
                 <h2>Mis borradores</h2>
                 <p>Preparaciones guardadas que todavía no fueron enviadas a ARCA.</p>
               </div>
-              <button type="button" className="outline-btn history-refresh" onClick={() => setActiveView("borradores")} disabled={loadingBorradores}>Actualizar</button>
+              <button type="button" className="outline-btn history-refresh" onClick={() => setDraftsReload((value) => value + 1)} disabled={loadingBorradores}>Actualizar</button>
             </div>
             {loadingBorradores ? (
               <div className="history-empty"><LoaderCircle className="spin" size={22} /> Cargando borradores…</div>
