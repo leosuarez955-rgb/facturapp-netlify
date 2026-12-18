@@ -161,7 +161,7 @@ begin
 
   update public.conversaciones
   set pending_factura = case
-        when pg_catalog.coalesce(p_keep_pending, false) then pending_factura
+        when coalesce(p_keep_pending, false) then pending_factura
         else p_pending
       end,
       last_interaction_id = p_interaction_id::text
