@@ -187,6 +187,7 @@ function App() {
   const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
   const [loadingFacturas, setLoadingFacturas] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [historyReload, setHistoryReload] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -258,7 +259,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [activeView, emisorId]);
+  }, [activeView, emisorId, historyReload]);
 
   useEffect(() => {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
@@ -556,10 +557,7 @@ function App() {
               <button
                 type="button"
                 className="outline-btn history-refresh"
-                onClick={() => {
-                  setActiveView("asistente");
-                  requestAnimationFrame(() => setActiveView("historial"));
-                }}
+                onClick={() => setHistoryReload((current) => current + 1)}
                 disabled={loadingFacturas}
               >
                 Actualizar
