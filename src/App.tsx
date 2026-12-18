@@ -617,10 +617,20 @@ function DraftCard({
             Tipo {textoSeguro(result.tipo_comprobante, "A definir")}
             {emittedFactura?.numero_comprobante ? ` · Nº ${emittedFactura.numero_comprobante}` : ""}
           </strong>
+          <small>Fecha de emisión: {textoSeguro(result.fecha_emision, "A confirmar")}</small>
         </div>
         <div>
-          <span>CONCEPTO</span>
-          <strong>{textoSeguro(result.concepto, "A definir")}</strong>
+          <span>CONCEPTO FISCAL</span>
+          <strong>
+            {result.tipo_concepto === "servicios"
+              ? "Servicios"
+              : result.tipo_concepto === "productos_y_servicios"
+              ? "Productos y servicios"
+              : result.tipo_concepto === "productos"
+              ? "Productos"
+              : "A definir"}
+          </strong>
+          <small>{textoSeguro(result.concepto, "Descripción pendiente")}</small>
         </div>
         <div className="full-span">
           <span>RECEPTOR</span>
@@ -629,6 +639,28 @@ function DraftCard({
         </div>
       </div>
 
+      <div className="amount-row">
+        <span>{result.tipo_comprobante === "C" ? "Subtotal" : "Neto gravado"}</span>
+        <strong className="mono">{numeroARS(result.importe_neto)}</strong>
+      </div>
+      <div className="amount-row">
+        <span>
+          {result.tipo_comprobante === "C"
+            ? "IVA no discriminado"
+            : result.tratamiento_iva === "tasa_cero"
+            ? "IVA · Tasa 0%"
+            : `IVA · ${result.alicuota_iva ?? "A confirmar"}%`}
+        </span>
+        <strong className="mono">{numeroARS(result.importe_iva)}</strong>
+      </div>
+      {(result.tipo_concepto === "servicios" || result.tipo_concepto === "productos_y_servicios") && (
+        <div className="amount-row">
+          <span>Período del servicio · Vencimiento</span>
+          <strong className="mono">
+            {textoSeguro(result.fecha_servicio_desde, "-")} a {textoSeguro(result.fecha_servicio_hasta, "-")} · {textoSeguro(result.fecha_vencimiento_pago, "-")}
+          </strong>
+        </div>
+      )}
       <div className="amount-row">
         <span>Total del comprobante</span>
         <strong className="mono">{numeroARS(result.importe_total)}</strong>
