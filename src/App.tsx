@@ -618,6 +618,7 @@ function DraftCard({
             {emittedFactura?.numero_comprobante ? ` · Nº ${emittedFactura.numero_comprobante}` : ""}
           </strong>
           <small>Fecha de emisión: {textoSeguro(result.fecha_emision, "A confirmar")}</small>
+          <small>Moneda: {result.moneda === "PES" ? "ARS" : textoSeguro(result.moneda, "A confirmar")}</small>
         </div>
         <div>
           <span>CONCEPTO FISCAL</span>
