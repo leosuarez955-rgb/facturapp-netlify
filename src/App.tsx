@@ -298,7 +298,8 @@ function App() {
       .catch((error) => { if (active) setBorradoresError(getError(error)); })
       .finally(() => { if (active) setLoadingBorradores(false); });
     return () => { active = false; };
-  }, [activeView, emisorId]);
+  }, [activeView, emisorId, draftsReload]);
+
   useEffect(() => {
     if (activeView !== "historial" || !emisorId) return;
     let active = true;
@@ -518,7 +519,7 @@ function App() {
           </button>
         </aside>
 
-        <section className={`chat-panel ${activeView === "historial" ? "panel-hidden" : ""}`}>
+        <section className={`chat-panel ${activeView !== "asistente" ? "panel-hidden" : ""}`}>
           <div className="chat-heading">
             <div className="heading-icon">
               <MessageCircle size={19} />
