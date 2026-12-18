@@ -149,6 +149,10 @@ export async function listarBorradores(emisorId: string): Promise<BorradorGuarda
   });
 }
 
+export async function eliminarBorrador(emisorId: string, conversacionId: string): Promise<void> {
+  await post({ action: "eliminar_borrador", emisor_id: emisorId, conversacion_id: conversacionId });
+}
+
 export async function obtenerBorrador(emisorId: string, conversacionId: string): Promise<ConversacionRecuperada> {
   const data = await post({ action: "obtener_borrador", emisor_id: emisorId, conversacion_id: conversacionId });
   const conversation = asRecord(data.conversacion);
