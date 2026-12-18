@@ -339,27 +339,10 @@ Deno.serve(async (req) => {
       }
       emisor = data;
     } else {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabaseAdmin.auth.getUser(jwt);
-
-      if (userError || !user) {
-        return jsonResponse(
-          { error: `Sesión inválida o expirada (${userError?.message ?? "sin usuario"})` },
-          401
-        );
-      }
-
-      let query = supabaseAdmin.from("emisores").select("*").eq("owner_user_id", user.id);
-      if (body?.emisor_id) {
-        query = query.eq("id", body.emisor_id);
-      }
-      const { data, error } = await query.limit(1).maybeSingle();
-      if (error || !data) {
-        return jsonResponse({ error: "No se encontró configuración fiscal del emisor" }, 404);
-      }
-      emisor = data;
+      return jsonResponse(
+        { error: "La emisión directa desde sesiones de usuario está deshabilitada. Solo se admite el flujo interno autorizado." },
+        403
+      );
     }
 
     const envRaw = norm(
