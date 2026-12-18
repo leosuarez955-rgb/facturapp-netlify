@@ -46,7 +46,18 @@ begin
 end;
 $$;
 
-do $$
+do $
+begin
+  begin
+    insert into public.clientes (emisor_id, nombre, cuit)
+    values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Duplicado', '20123456786');
+    raise exception 'Duplicate CUIT unexpectedly succeeded';
+  exception
+    when unique_violation then null;
+  end;
+end;
+$;
+do $
 begin
   begin
     insert into public.clientes (emisor_id, nombre)
