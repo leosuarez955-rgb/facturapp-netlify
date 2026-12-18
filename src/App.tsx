@@ -254,6 +254,8 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
+      // Keep the user text available after a temporary failure.
+      setDraft(message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
       setSending(false);
@@ -321,7 +323,7 @@ function App() {
         </div>
         <div className="top-actions">
           <span className="connection">
-            <span className="dot" /> Conectado
+            <span className="dot" /> Sesión iniciada
           </span>
           <button className="icon-btn" title="Cerrar sesión" onClick={logout}>
             <LogOut size={18} />
