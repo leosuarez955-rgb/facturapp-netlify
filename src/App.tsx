@@ -210,6 +210,16 @@ function App() {
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
+  function clearPendingInteraction(forEmisorId = emisorId) {
+    pendingInteractionRef.current = null;
+    if (!forEmisorId) return;
+    try {
+      sessionStorage.removeItem(`facturapp:pending-interaction:${forEmisorId}`);
+    } catch {
+      // Storage may be unavailable; clearing the in-memory key is still useful.
+    }
+  }
+
   useEffect(() => {
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
@@ -400,6 +410,7 @@ function App() {
     setBorradoresError("");
     try {
       const conversation = await obtenerBorrador(emisorId, id);
+      clearPendingInteraction(emisorId);
       setConversationId(conversation.id);
       setForceNewConversation(false);
       const restored: ChatLine[] = conversation.mensajes.map((message) => ({
@@ -422,6 +433,7 @@ function App() {
     }
   }
   async function logout() {
+    clearPendingInteraction();
     await supabase.auth.signOut();
     setLines([]);
     setConversationId(undefined);
@@ -477,6 +489,7 @@ function App() {
             <select
               value={emisorId}
               onChange={(e) => {
+                clearPendingInteraction();
                 setEmisorId(e.target.value);
                 setLines([]);
                 setConversationId(undefined);
@@ -554,6 +567,7 @@ function App() {
             type="button"
             className="outline-btn"
             onClick={() => {
+              clearPendingInteraction();
               setLines([]);
               setConversationId(undefined);
               setForceNewConversation(true);
