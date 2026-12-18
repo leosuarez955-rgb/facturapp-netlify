@@ -60,11 +60,33 @@ begin
   where id = p_conversation_id
     and emisor_id = p_emisor_id
     and canal = 'web'
-    and estado = 'abierta'
   for update;
 
   if not found then
-    raise exception 'conversation not found or not open';
+    raise exception 'conversation not found';
+  end if;
+
+  -- A completed interaction is immutable and may be replayed even if the
+  -- conversation was subsequently closed. Check its identity before the
+  -- open-conversation guard so a lost HTTP response remains recoverable.
+  select * into v_interaction
+  from public.chat_interactions
+  where interaction_id = p_interaction_id
+  for update;
+
+  if found then
+    if v_interaction.emisor_id <> p_emisor_id
+       or v_interaction.conversation_id <> p_conversation_id
+       or v_interaction.payload_hash <> p_payload_hash then
+      return pg_catalog.jsonb_build_object('status', 'key_conflict');
+    end if;
+    if v_interaction.status = 'completed' then
+      return pg_catalog.jsonb_build_object('status', 'completed', 'response', v_interaction.response);
+    end if;
+  end if;
+
+  if v_conversation.estado <> 'abierta' then
+    raise exception 'conversation not open';
   end if;
 
   insert into public.chat_interactions (
