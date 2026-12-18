@@ -13,11 +13,13 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
+  Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
+import { ClientesPanel } from "./components/ClientesPanel";
 
 type ChatLine = {
   id: string;
@@ -54,7 +56,7 @@ function App() {
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
   const [screenError, setScreenError] = useState("");
-  const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores">("asistente");
+  const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores" | "clientes">("asistente");
   const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
   const [loadingFacturas, setLoadingFacturas] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -438,6 +440,14 @@ function App() {
             >
               <FileText size={15} /> Comprobantes
             </button>
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "clientes" ? "active" : ""}`}
+              onClick={() => setActiveView("clientes")}
+              disabled={!emisorId}
+            >
+              <Users size={15} /> Clientes
+            </button>
           </div>
 
           <div className="side-tip">
@@ -584,6 +594,18 @@ function App() {
             <ShieldCheck size={14} /> Prototipo: solo prepara borradores. No autoriza ni emite comprobantes ante ARCA.
           </p>
         </section>
+        {activeView === "clientes" && (
+          <section className="chat-panel history-panel">
+            <div className="chat-heading">
+              <div className="heading-icon"><Users size={19} /></div>
+              <div>
+                <h2>Agenda de clientes</h2>
+                <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
+              </div>
+            </div>
+            {emisorId ? <ClientesPanel emisorId={emisorId} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+          </section>
+        )}
         {activeView === "historial" && (
           <section className="chat-panel history-panel">
             <div className="chat-heading">
