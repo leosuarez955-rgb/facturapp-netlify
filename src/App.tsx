@@ -354,8 +354,9 @@ function App() {
     try {
       const raw = fingerprint ? sessionStorage.getItem(storageKey) : null;
       const stored = raw ? JSON.parse(raw) as { fingerprint?: unknown; id?: unknown } : null;
-      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id))
+      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
         storedInteractionId = stored.id;
+      }
       }
     } catch {
       // Storage may be unavailable; in-memory idempotency still applies.
