@@ -16,6 +16,12 @@ export type ResultadoChat = {
   tipo_operacion?: string | null;
   mensaje_para_usuario?: string | null;
   concepto?: string | null;
+  tipo_concepto?: "productos" | "servicios" | "productos_y_servicios" | null;
+  tratamiento_iva?: "gravado" | "tasa_cero" | "exento" | "no_gravado" | null;
+  fecha_emision?: string | null;
+  fecha_servicio_desde?: string | null;
+  fecha_servicio_hasta?: string | null;
+  fecha_vencimiento_pago?: string | null;
   importe_neto?: number | null;
   alicuota_iva?: number | null;
   importe_iva?: number | null;
