@@ -60,7 +60,7 @@ begin;
 insert into public.emisores (id, cuit, razon_social, punto_venta, condicion_iva)
 values ('11111111-1111-4111-8111-111111111111', '20123456786', 'Emisor de prueba', 1, 'Monotributista');
 
-insert into public.conversaciones (id, emisor_id, canal, estado)
+insert into public.conversaciones (id, emisor_id, telefono, canal, estado)
 values
   ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'web:test-user', 'web', 'abierta'),
   ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'web:test-user', 'web', 'abierta');
