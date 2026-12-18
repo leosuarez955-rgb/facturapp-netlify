@@ -147,7 +147,7 @@ begin
   end if;
 
   if (select pending_factura->>'importe_total' from public.conversaciones
-      where id = '22222222-2222-4222-8222-222222222222') <> '1000' then
+      where id = '22222222-2222-4222-8222-222222222222') is distinct from '1000' then
     raise exception 'pending draft was not saved atomically';
   end if;
 
@@ -194,7 +194,7 @@ begin
   );
 
   if (select pending_factura->>'importe_total' from public.conversaciones
-      where id = '22222222-2222-4222-8222-222222222222') <> '1000' then
+      where id = '22222222-2222-4222-8222-222222222222') is distinct from '1000' then
     raise exception 'incomplete follow-up erased the previously saved draft';
   end if;
 
