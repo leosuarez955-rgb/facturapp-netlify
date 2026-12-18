@@ -42,7 +42,7 @@ export type FacturaEmitida = {
   receptor_cuit?: string | null;
   receptor_dni?: string | null;
   concepto?: string | null;
-  importe_total?: number | null;
+  importe_total?: number | string | null;
   created_at?: string | null;
 };
 
