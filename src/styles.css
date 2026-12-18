@@ -1260,3 +1260,38 @@ select {
     padding: 12px;
   }
 }
+
+
+/* Acciones de borradores */
+.draft-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.draft-actions .text-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.danger-btn {
+  color: #b42318;
+}
+
+.draft-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .draft-actions {
+    gap: 2px;
+  }
+
+  .draft-actions .text-btn {
+    padding: 7px 5px;
+    font-size: 11px;
+  }
+}
