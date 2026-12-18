@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -100,7 +101,7 @@ export function ClientesPanel({ emisorId }: { emisorId: string }) {
     setShowForm(true);
   }
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setNotice("");
