@@ -37,6 +37,12 @@ Antes de crear la agenda persistente, definir tabla, claves de propiedad, RLS, �
 
 La idempotencia durable, el registro de operaciones, el bloqueo de secuencias y la reconciliación con ARCA requieren el diseño de base de datos ya documentado en la auditoría. La emisión debe continuar bloqueada hasta completar pruebas de concurrencia y recuperación.
 
+### Fase D: idempotencia de mensajes web
+
+Se preparó en la rama una migración propuesta y una integración de Edge Function para reservar cada interacción, deduplicar reintentos, persistir la respuesta con los mensajes y recuperar solicitudes tras un timeout. Ver `docs/IDEMPOTENCIA_CHAT.md`.
+
+**No está activa:** la migración no se ejecutó y la Edge Function no se desplegó. Se requieren pruebas de concurrencia, leases, permisos y recuperación en una rama Supabase de desarrollo antes de cualquier despliegue.
+
 ## Restricciones operativas
 
 - Este documento y el código de esta rama no modifican el proyecto Supabase desplegado ni el sitio publicado en Netlify.
