@@ -329,115 +329,13 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, facturas: facturas ?? [] }, 200, origin);
     }
 
-    // 2. Confirmar y emitir ante ARCA
+    // La emisión permanece deshabilitada durante la etapa de prototipo.
     if (action === "confirmar") {
-      const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
-      const conversationId = typeof p?.conversacion_id === "string" ? p.conversacion_id : "";
-      if (!ID_RE.test(emisorId) || !ID_RE.test(conversationId)) {
-        return response({ error: "Identificadores inválidos para confirmar." }, 400, origin);
-      }
-
-      const { data: emisor, error: emisorError } = await admin.from("emisores")
-        .select("id,cuit,razon_social,condicion_iva,punto_venta,activo")
-        .eq("id", emisorId)
-        .eq("owner_user_id", auth.user.id)
-        .maybeSingle();
-      if (emisorError || !emisor || emisor.activo === false) {
-        return response({ error: "Emisor no autorizado o inactivo." }, 403, origin);
-      }
-
-      // Consumo atómico de pending_factura para evitar doble envío por doble clic
-      const { data: conv, error: convError } = await admin.from("conversaciones")
-        .select("id,pending_factura")
-        .eq("id", conversationId)
-        .eq("emisor_id", emisorId)
-        .eq("telefono", "web:" + auth.user.id)
-        .eq("canal", "web")
-        .eq("estado", "abierta")
-        .maybeSingle();
-
-      if (convError || !conv || !conv.pending_factura) {
-        return response({ error: "No hay ningún comprobante pendiente de confirmación en esta conversación." }, 409, origin);
-      }
-
-      const borrador = conv.pending_factura;
-      const problems = draftProblems(borrador, emisor);
-      if (problems.length > 0) {
-        return response({ error: "El borrador tiene datos inválidos: " + problems.join("; ") }, 400, origin);
-      }
-
-      // Limpiamos pending_factura antes de disparar emitir-factura para impedir reintentos duplicados
-      const { error: clearErr } = await admin.from("conversaciones")
-        .update({ pending_factura: null })
-        .eq("id", conv.id)
-        .eq("emisor_id", emisorId);
-      if (clearErr) {
-        return response({ error: "No se pudo bloquear el borrador para emisión." }, 500, origin);
-      }
-
-      const emitResp = await fetch(`${URL}/functions/v1/emitir-factura`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${SERVICE_KEY}`,
-        },
-        body: JSON.stringify({
-          emisor_id: emisorId,
-          factura: {
-            ...borrador,
-            punto_venta: emisor.punto_venta,
-          },
-        }),
-      });
-
-      const emitData = await emitResp.json().catch(() => ({}));
-
-      if (emitResp.status === 200 && emitData?.estado === "emitida") {
-        const msgExito = `Comprobante emitido correctamente ante ARCA.\nTipo: ${emitData.factura.tipo_comprobante} | PV: ${emitData.factura.punto_venta} | Nro: ${emitData.factura.numero_comprobante}\nCAE: ${emitData.factura.cae} (Vto: ${emitData.factura.cae_vencimiento})`;
-        await admin.from("mensajes").insert({
-          conversacion_id: conv.id,
-          role: "assistant",
-          content: msgExito,
-        });
-        return response({
-          ok: true,
-          conversacion_id: conv.id,
-          estado: "emitida",
-          factura: emitData.factura,
-          mensaje: msgExito,
-        }, 200, origin);
-      }
-
-      if (emitResp.status === 202 || emitData?.estado === "pendiente_verificacion") {
-        const msgPend = "ARCA demoró en responder. El comprobante quedó reservado en verificación automática (se comprobará en los próximos minutos sin duplicar numeración).";
-        await admin.from("mensajes").insert({
-          conversacion_id: conv.id,
-          role: "assistant",
-          content: msgPend,
-        });
-        return response({
-          ok: true,
-          conversacion_id: conv.id,
-          estado: "pendiente_verificacion",
-          factura: emitData.factura ?? null,
-          mensaje: msgPend,
-        }, 202, origin);
-      }
-
-      const obs = Array.isArray(emitData?.observaciones) && emitData.observaciones.length
-        ? emitData.observaciones.join(" | ")
-        : emitData?.error || "ARCA rechazó el comprobante.";
-      await admin.from("mensajes").insert({
-        conversacion_id: conv.id,
-        role: "assistant",
-        content: `No se pudo emitir el comprobante: ${obs}`,
-      });
       return response({
         ok: false,
-        conversacion_id: conv.id,
-        estado: "rechazada",
-        error: obs,
-      }, 422, origin);
+        code: "emision_deshabilitada",
+        error: "Esta versión de Facturapp solo prepara borradores. No emite comprobantes ni solicita CAE ante ARCA.",
+      }, 409, origin);
     }
 
     if (action !== "mensaje") return response({ error: "Acción no admitida." }, 400, origin);
@@ -608,7 +506,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       conversacion_id: conv.id,
       resultado: result,
-      capacidades: { borrador: true, confirmacion: true, emision: true },
+      capacidades: { borrador: true, confirmacion: false, emision: false },
     }, 200, origin);
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") {
