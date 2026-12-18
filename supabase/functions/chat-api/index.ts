@@ -257,7 +257,7 @@ function extractText(d: any): string {
   return parts.map((p: any) => typeof p?.text === "string" ? p.text : "").join("").trim();
 }
 
-function buildResumenConfirmacion(f: any, puntoVenta: number): string {
+function buildResumenBorrador(f: any, puntoVenta: number): string {
   const op = f.tipo_operacion === "nota_credito" ? "Nota de Crédito" : f.tipo_operacion === "nota_debito" ? "Nota de Débito" : "Factura";
   const receptor = f.receptor?.razon_social || f.receptor?.condicion_iva || "Consumidor Final";
   const doc = f.receptor?.cuit ? `CUIT ${f.receptor.cuit}` : f.receptor?.dni ? `DNI ${f.receptor.dni}` : "Sin documento";
@@ -477,7 +477,7 @@ Deno.serve(async (req: Request) => {
       };
     } else if (result.accion === "emitir_factura") {
       result.requiere_confirmacion = false;
-      result.resumen_confirmacion = buildResumenConfirmacion(result, emisor.punto_venta);
+      result.resumen_confirmacion = buildResumenBorrador(result, emisor.punto_venta);
       result.mensaje_para_usuario = `Preparé el borrador para que revises los datos. Esta versión de Facturapp no lo envía a ARCA ni solicita CAE.\n\n${result.resumen_confirmacion}`;
     }
 
