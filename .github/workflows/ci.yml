@@ -34,6 +34,32 @@ jobs:
             exit 1
           fi
 
+
+  chat-idempotency-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: facturapp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d facturapp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run chat idempotency SQL integration tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d facturapp_test -v ON_ERROR_STOP=1 -f supabase/tests/chat_interactions_idempotency.sql
+
   edge-functions:
     runs-on: ubuntu-latest
     steps:
