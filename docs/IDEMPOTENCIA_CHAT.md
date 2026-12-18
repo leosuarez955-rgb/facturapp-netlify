@@ -6,7 +6,7 @@ Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble cl
 
 ## Implementación preparada en esta rama
 
-- El navegador genera un UUID por envío y lo conserva en memoria mientras la respuesta sea incierta. Si el usuario reenvía exactamente el mismo texto en el mismo contexto, reutiliza esa clave.
+- El navegador genera un UUID por envío y lo conserva en memoria y en `sessionStorage` mientras la respuesta sea incierta. En `sessionStorage` guarda solo el UUID y una huella SHA-256 del contexto (emisor, indicador de conversación nueva y mensaje); no guarda el texto ni datos fiscales. Si el usuario reenvía el mismo texto en la misma pestaña, incluso después de recargar, reutiliza esa clave.
 - La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario, emisor, conversación y mensaje.
 - Antes de llamar al modelo, solicita una reserva transaccional en `claim_chat_interaction`.
 - La clave es globalmente única. Si el primer intento creó una conversación pero la respuesta se perdió, la función encuentra la interacción y vuelve a esa conversación.
@@ -67,7 +67,7 @@ La organización está en plan Free y no hay ramas de desarrollo de Supabase cre
 
 ## Límites conocidos antes de producción
 
-- La clave se conserva en memoria de la pestaña. Si se recarga la página luego de un timeout, el usuario deberá reenviar manualmente el mismo mensaje; la clave puede no sobrevivir al cierre o recarga.
+- La clave pendiente se conserva en `sessionStorage` de la pestaña y sobrevive a una recarga, pero no al cierre definitivo de la pestaña/navegador ni a otro dispositivo. Si el usuario reenvía un mensaje distinto, la clave pendiente anterior se reemplaza. El backend sigue siendo la autoridad de idempotencia.
 - La retención de interacciones completadas debe definirse antes de producción. No eliminar registros mientras puedan existir reintentos válidos.
 - La ventana de lease de 90 segundos debe superar el timeout máximo real de Gemini y ser ajustada con métricas.
 - Este diseño cubre turnos de chat; no reemplaza la tabla durable de operaciones de emisión, reservas de numeración ni reconciliación con ARCA.
