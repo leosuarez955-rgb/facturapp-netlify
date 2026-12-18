@@ -7,6 +7,7 @@ const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const ALLOWED_ORIGINS = new Set([
   "https://factur4pp.netlify.app",
   "https://deploy-preview-2--factur4pp.netlify.app",
+  "https://deploy-preview-3--factur4pp.netlify.app",
 ]);
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
