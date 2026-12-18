@@ -25,8 +25,6 @@ type ChatLine = {
   response?: RespuestaChat;
 };
 
-type AuthMode = "login" | "signup" | "reset";
-
 function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
