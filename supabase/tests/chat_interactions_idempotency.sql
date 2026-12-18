@@ -168,6 +168,26 @@ begin
     raise exception 'duplicate retry inserted extra messages: %', v_count;
   end if;
 
+  -- A completed request remains replayable after its conversation is closed.
+  update public.conversaciones
+  set estado = 'cerrada'
+  where id = '22222222-2222-4222-8222-222222222222';
+
+  v_result := public.claim_chat_interaction(
+    '22222222-2222-4222-8222-222222222222',
+    '11111111-1111-4111-8111-111111111111',
+    'aaaaaaaa-0000-4000-8000-000000000002',
+    repeat('b', 64),
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+  );
+  if v_result->>'status' <> 'completed' or v_result->'response' <> v_response then
+    raise exception 'closed conversation did not replay completed interaction: %', v_result;
+  end if;
+
+  update public.conversaciones
+  set estado = 'abierta'
+  where id = '22222222-2222-4222-8222-222222222222';
+
   -- Reusing the same key with a different payload is rejected.
   v_result := public.claim_chat_interaction(
     '22222222-2222-4222-8222-222222222222',
