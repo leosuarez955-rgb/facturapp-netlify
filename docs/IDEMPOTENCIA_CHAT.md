@@ -10,7 +10,7 @@ Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble cl
 - La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario, emisor, conversación y mensaje.
 - Antes de llamar al modelo, solicita una reserva transaccional en `claim_chat_interaction`.
 - La clave es globalmente única. Si el primer intento creó una conversación pero la respuesta se perdió, la función encuentra la interacción y vuelve a esa conversación.
-- Una interacción completada devuelve la respuesta previamente guardada, sin volver a llamar al modelo ni insertar mensajes.
+- Una interacción completada devuelve la respuesta previamente guardada, sin volver a llamar al modelo ni insertar mensajes, incluso si la conversación fue cerrada después de completarse. Las interacciones aún no completadas requieren que la conversación siga abierta.
 - Una interacción activa devuelve estado de procesamiento. Una conversación no procesa dos mensajes distintos simultáneamente.
 - `complete_chat_interaction` guarda los dos mensajes, actualiza el borrador y conserva la respuesta HTTP en una única transacción.
 - Un fallo recuperable libera la reserva mediante `release_chat_interaction`. Si el proceso muere, el lease vence a los 90 segundos; un trabajador posterior puede reclamarla. El token de lease impide que un trabajador antiguo finalice una reserva que ya perdió.
