@@ -59,6 +59,10 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d facturapp_test -v ON_ERROR_STOP=1 -f supabase/tests/chat_interactions_idempotency.sql
+      - name: Run concurrent chat idempotency tests
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/tests/chat_interactions_concurrency.sh
 
   edge-functions:
     runs-on: ubuntu-latest
