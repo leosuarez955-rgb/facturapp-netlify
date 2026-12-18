@@ -51,7 +51,19 @@ No desplegar la Edge Function antes de la migración: el código requiere `chat_
 - liberación recuperable y nuevo claim;
 - RLS y permisos denegados a `anon` y `authenticated`.
 
-El pipeline también ejecuta pruebas Vitest, build TypeScript/Vite, chequeo de tipos de Edge Functions y verificación de que no haya claves privadas en el frontend. La suite PostgreSQL usa fixtures mínimos en un servicio descartable; no toca el proyecto Supabase real.
+El pipeline también ejecuta pruebas Vitest, build TypeScript/Vite, chequeo de tipos de Edge Functions y verificación de que no haya claves privadas en el frontend. La suite PostgreSQL usa fixtures con los tipos y columnas reales relevantes de Supabase en un servicio descartable; no toca el proyecto Supabase real.
+
+## Compatibilidad revisada contra Supabase (solo lectura)
+
+En la revisión del proyecto remoto se confirmó:
+- Las tablas `emisores`, `conversaciones` y `mensajes` existen y sus columnas usadas por los RPC coinciden con la migración.
+- `mensajes.id` es UUID con `gen_random_uuid()`; el fixture de CI se ajustó para reflejarlo (antes era un bigint artificial).
+- `conversaciones` exige `telefono`; el fixture ahora lo incluye.
+- La función actual `guardar_turno_chat` inserta `role` y `content` en `mensajes`, igual que `complete_chat_interaction`.
+- Las políticas RLS existentes permiten lectura de conversaciones/mensajes solo al titular del emisor; la nueva tabla permanece sin políticas de cliente y se reserva al backend.
+- La migración `20261218090000_chat_interactions_idempotency` todavía no figura en el historial remoto y `chat_interactions` no existe allí.
+
+La organización está en plan Free y no hay ramas de desarrollo de Supabase creadas. La documentación vigente de Supabase indica que las ramas de preview requieren Pro. Por eso no se creó una rama remota ni se generó un costo: la validación SQL se mantiene en PostgreSQL efímero de GitHub Actions. Antes de activar el cambio en el proyecto remoto hará falta un entorno aislado compatible; no se debe usar producción para la primera aplicación de la migración.
 
 ## Límites conocidos antes de producción
 
