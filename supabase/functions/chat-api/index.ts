@@ -215,49 +215,70 @@ function toGeminiSchema(schema: any): any {
 }
 
 async function callAI(input: string, system: string, timeoutMs: number): Promise<AIOut> {
-  const startedAt = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const r = await fetch(GEMINI_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": GEMINI_KEY,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: system + "\nDevolvé únicamente un objeto JSON válido con todas las claves requeridas por el esquema interno de Facturapp. No agregues texto fuera del JSON." }],
+  const maxAttempts = 3;
+  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+  let lastResult: AIOut = { ok: false, status: 503, data: null };
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const r = await fetch(GEMINI_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_KEY,
         },
-        contents: [{ role: "user", parts: [{ text: input }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1400,
-          responseMimeType: "application/json",
-          responseSchema: toGeminiSchema(SCHEMA),
-        },
-      }),
-      signal: controller.signal,
-    });
-    let data: any = null;
-    try { data = await r.json(); } catch { /* Respuesta no JSON */ }
-    const requestId = r.headers.get("x-goog-request-id") ?? undefined;
-    console.log("chat-api gemini_result", {
-      model: MODEL, status: r.status, elapsedMs: Date.now() - startedAt,
-      requestId, error: r.ok ? undefined : JSON.stringify(data).slice(0, 700),
-    });
-    return { ok: r.ok, status: r.status, data, requestId };
-  } catch (e) {
-    const aborted = e instanceof DOMException && e.name === "AbortError";
-    console.error("chat-api gemini_exception", {
-      model: MODEL, elapsedMs: Date.now() - startedAt, timeoutMs, aborted,
-      errorName: e instanceof Error ? e.name : "UnknownError",
-      errorMessage: e instanceof Error ? e.message : String(e),
-    });
-    return { ok: false, status: aborted ? 504 : 503, data: null };
-  } finally {
-    clearTimeout(timer);
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: system + "\nDevolvé únicamente un objeto JSON válido con todas las claves requeridas por el esquema interno de Facturapp. No agregues texto fuera del JSON." }],
+          },
+          contents: [{ role: "user", parts: [{ text: input }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 1400,
+            responseMimeType: "application/json",
+            responseSchema: toGeminiSchema(SCHEMA),
+          },
+        }),
+        signal: controller.signal,
+      });
+      let data: any = null;
+      try { data = await r.json(); } catch { /* Respuesta no JSON */ }
+      const requestId = r.headers.get("x-goog-request-id") ?? undefined;
+      console.log("chat-api gemini_result", {
+        model: MODEL, status: r.status, attempt, elapsedMs: Date.now() - startedAt,
+        requestId, error: r.ok ? undefined : JSON.stringify(data).slice(0, 700),
+      });
+      lastResult = { ok: r.ok, status: r.status, data, requestId };
+      if (r.ok || !retryableStatuses.has(r.status) || attempt === maxAttempts) return lastResult;
+
+      const retryAfter = Number(r.headers.get("retry-after") ?? "");
+      const exponentialDelay = Math.min(4000, 700 * (2 ** (attempt - 1)));
+      const jitter = Math.floor(Math.random() * 300);
+      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(5000, retryAfter * 1000)
+        : exponentialDelay + jitter;
+      console.warn("chat-api gemini_retry", { model: MODEL, status: r.status, nextAttempt: attempt + 1, delayMs });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    } catch (e) {
+      const aborted = e instanceof DOMException && e.name === "AbortError";
+      console.error("chat-api gemini_exception", {
+        model: MODEL, attempt, elapsedMs: Date.now() - startedAt, timeoutMs, aborted,
+        errorName: e instanceof Error ? e.name : "UnknownError",
+        errorMessage: e instanceof Error ? e.message : String(e),
+      });
+      lastResult = { ok: false, status: aborted ? 504 : 503, data: null };
+      if (attempt === maxAttempts) return lastResult;
+      const delayMs = Math.min(4000, 700 * (2 ** (attempt - 1))) + Math.floor(Math.random() * 300);
+      console.warn("chat-api gemini_retry", { model: MODEL, status: lastResult.status, nextAttempt: attempt + 1, delayMs });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return lastResult;
 }
 
 function extractText(d: any): string {
