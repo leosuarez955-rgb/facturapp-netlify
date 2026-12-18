@@ -30,6 +30,7 @@ export type ResultadoChat = {
 
 export type FacturaEmitida = {
   id?: string;
+  tipo_operacion?: string;
   tipo_comprobante?: string;
   punto_venta?: number;
   numero_comprobante?: number;
@@ -37,6 +38,12 @@ export type FacturaEmitida = {
   cae?: string | null;
   cae_vencimiento?: string | null;
   fecha_emision?: string | null;
+  receptor_razon_social?: string | null;
+  receptor_cuit?: string | null;
+  receptor_dni?: string | null;
+  concepto?: string | null;
+  importe_total?: number | null;
+  created_at?: string | null;
 };
 
 export type RespuestaChat = {
@@ -95,6 +102,17 @@ export async function listarEmisores(): Promise<Emisor[]> {
   return data.emisores.filter((e): e is Emisor => {
     const r = asRecord(e);
     return Boolean(r && typeof r.id === "string" && r.id.length > 0);
+  });
+}
+
+export async function listarFacturas(emisorId: string): Promise<FacturaEmitida[]> {
+  const data = await post({ action: "listar_facturas", emisor_id: emisorId });
+  if (!Array.isArray(data.facturas)) {
+    throw new Error("El servicio devolvió un historial de comprobantes inesperado.");
+  }
+  return data.facturas.filter((item): item is FacturaEmitida => {
+    const record = asRecord(item);
+    return Boolean(record && typeof record.id === "string" && record.id.length > 0);
   });
 }
 
