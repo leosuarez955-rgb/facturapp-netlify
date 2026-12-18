@@ -9,6 +9,7 @@ const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
 const PRIMARY_TIMEOUT_MS = 20000;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE = 4000;
 const MAX_OUTPUT = 12000;
 const admin = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -66,6 +67,11 @@ const SCHEMA = {
     "supuestos", "requiere_confirmacion", "resumen_confirmacion", "mensaje_para_usuario",
   ],
 };
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function response(body: unknown, status: number, origin = ""): Response {
   const headers = new Headers({
@@ -439,8 +445,9 @@ Deno.serve(async (req: Request) => {
     const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
     const message = typeof p?.mensaje === "string" ? p.mensaje.trim() : "";
     const conversationId = typeof p?.conversacion_id === "string" ? p.conversacion_id : null;
+    const interactionId = typeof p?.interaction_id === "string" ? p.interaction_id : "";
     if (!emisorId || !message) return response({ error: "emisor_id y mensaje son obligatorios." }, 400, origin);
-    if (!ID_RE.test(emisorId) || (conversationId !== null && !ID_RE.test(conversationId))) return response({ error: "Identificador inválido." }, 400, origin);
+    if (!ID_RE.test(emisorId) || (conversationId !== null && !ID_RE.test(conversationId)) || !UUID_RE.test(interactionId)) return response({ error: "Identificador inválido o falta la clave de interacción." }, 400, origin);
     if (message.length > MAX_MESSAGE) return response({ error: "El mensaje supera el límite permitido." }, 413, origin);
 
     const { data: emisor, error: emisorError } = await admin.from("emisores")
@@ -450,15 +457,6 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (emisorError || !emisor) return response({ error: "No tenés acceso a este emisor." }, 403, origin);
     if (emisor.activo === false) return response({ error: "El emisor está inactivo." }, 403, origin);
-
-    const { data: count, error: rateError } = await admin.rpc("registrar_mensaje_rate_limit", {
-      p_telefono: "web:" + auth.user.id,
-      p_ventana_segundos: 60,
-    });
-    if (rateError || typeof count !== "number" || !Number.isInteger(count) || count < 1) {
-      return response({ error: "No se pudo validar el límite de solicitudes." }, 503, origin);
-    }
-    if (count > 20) return response({ error: "Límite temporal alcanzado. Esperá un minuto.", retry_after_seconds: 60 }, 429, origin);
 
     let conv: any;
     if (conversationId) {
@@ -497,21 +495,68 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    const payloadHash = await sha256Hex(JSON.stringify({ user_id: auth.user.id, emisor_id: emisorId, conversacion_id: conv.id, mensaje: message }));
+    const leaseToken = crypto.randomUUID();
+    const claim = await admin.rpc("claim_chat_interaction", {
+      p_conversation_id: conv.id,
+      p_emisor_id: emisorId,
+      p_interaction_id: interactionId,
+      p_payload_hash: payloadHash,
+      p_lease_token: leaseToken,
+    });
+    if (claim.error || !claim.data || typeof claim.data.status !== "string") {
+      console.error("chat-api claim_chat_interaction", "conv=" + conv.id, (claim.error?.message ?? "invalid claim response").slice(0, 180));
+      return response({ error: "No se pudo asegurar la recepción del mensaje. Podés reintentar con el mismo mensaje." }, 503, origin);
+    }
+    if (claim.data.status === "completed") {
+      return response(claim.data.response, 200, origin);
+    }
+    if (claim.data.status === "processing") {
+      return response({ error: "Este mensaje ya se está procesando. Esperá unos segundos antes de reintentar.", code: "interaction_processing" }, 202, origin);
+    }
+    if (claim.data.status === "key_conflict") {
+      return response({ error: "La clave de interacción ya fue usada con otro contenido.", code: "idempotency_key_conflict" }, 409, origin);
+    }
+    if (claim.data.status !== "claimed") {
+      return response({ error: "No se pudo reservar el procesamiento del mensaje." }, 503, origin);
+    }
+    const releaseInteraction = async () => {
+      await admin.rpc("release_chat_interaction", {
+        p_conversation_id: conv.id,
+        p_interaction_id: interactionId,
+        p_lease_token: leaseToken,
+      });
+    };
+
+    const { data: count, error: rateError } = await admin.rpc("registrar_mensaje_rate_limit", {
+      p_telefono: "web:" + auth.user.id,
+      p_ventana_segundos: 60,
+    });
+    if (rateError || typeof count !== "number" || !Number.isInteger(count) || count < 1) {
+      await releaseInteraction();
+      return response({ error: "No se pudo validar el límite de solicitudes." }, 503, origin);
+    }
+    if (count > 20) {
+      await releaseInteraction();
+      return response({ error: "Límite temporal alcanzado. Esperá un minuto.", retry_after_seconds: 60 }, 429, origin);
+    }
+
     if (conv.rate_limited_hasta && new Date(conv.rate_limited_hasta).getTime() > Date.now()) {
+      await releaseInteraction();
       return response({ error: "Esperá unos segundos antes de enviar otro mensaje." }, 429, origin);
     }
     const throttle = await admin.from("conversaciones")
       .update({ rate_limited_hasta: new Date(Date.now() + 1500).toISOString() })
       .eq("id", conv.id)
       .eq("emisor_id", emisorId);
-    if (throttle.error) return response({ error: "No se pudo procesar la solicitud." }, 500, origin);
+    if (throttle.error) { await releaseInteraction(); return response({ error: "No se pudo procesar la solicitud." }, 500, origin); }
 
     const prior = await admin.from("mensajes")
       .select("role,content,created_at")
       .eq("conversacion_id", conv.id)
       .order("created_at", { ascending: false })
       .limit(12);
-    if (prior.error) return response({ error: "No se pudo recuperar el historial." }, 500, origin);
+    if (prior.error) { await releaseInteraction(); return response({ error: "No se pudo recuperar el historial." }, 500, origin); }
 
     const history = (prior.data ?? []).reverse()
       .filter((m: any) => m.role === "user" || m.role === "assistant")
@@ -524,7 +569,7 @@ Deno.serve(async (req: Request) => {
 
     const aiInput = (history ? "Historial reciente:\n" + history + "\n\n" : "") + "Mensaje actual:\n" + message;
     const g = await callAI(aiInput, system, PRIMARY_TIMEOUT_MS);
-    if (g.status === 504) return response({ error: "El asistente tardó demasiado en responder." }, 504, origin);
+    if (g.status === 504) { await releaseInteraction(); return response({ error: "El asistente tardó demasiado en responder." }, 504, origin); }
     if (!g.ok) {
       const err = g.data?.error;
       console.error("chat-api Gemini HTTP", JSON.stringify({
@@ -532,13 +577,14 @@ Deno.serve(async (req: Request) => {
         code: typeof err?.status === "string" ? err.status.slice(0, 80) : undefined,
         message: typeof err?.message === "string" ? err.message.slice(0, 300) : undefined,
       }));
+      await releaseInteraction();
       return response({ error: "El asistente no está disponible ahora." }, 502, origin);
     }
 
     const txt = extractText(g.data);
-    if (!txt || txt.length > MAX_OUTPUT) return response({ error: "Respuesta del asistente no válida." }, 502, origin);
+    if (!txt || txt.length > MAX_OUTPUT) { await releaseInteraction(); return response({ error: "Respuesta del asistente no válida." }, 502, origin); }
     let result: any;
-    try { result = JSON.parse(txt); } catch { return response({ error: "Respuesta del asistente no válida." }, 502, origin); }
+    try { result = JSON.parse(txt); } catch { await releaseInteraction(); return response({ error: "Respuesta del asistente no válida." }, 502, origin); }
     if (!validResult(result)) {
       return response({ error: "Respuesta del asistente no superó la validación." }, 502, origin);
     }
@@ -581,26 +627,30 @@ Deno.serve(async (req: Request) => {
       : "Procesé tu mensaje. Revisá los datos antes de continuar.";
 
     const keepPending = result.accion === "consulta" || result.accion === "otra_operacion";
-    const save = await admin.rpc("guardar_turno_chat", {
-      p_conversacion_id: conv.id,
-      p_emisor_id: emisorId,
-      p_user_content: message,
-      p_assistant_content: assistantText,
-      p_pending: result.accion === "emitir_factura" ? result : null,
-      p_keep_pending: keepPending,
-      p_interaction_id: null,
-    });
-    if (save.error) {
-      console.error("chat-api guardar_turno_chat", "conv=" + conv.id, (save.error.message ?? "").slice(0, 200));
-      return response({ error: "No se pudo guardar la conversación." }, 500, origin);
-    }
-
-    return response({
+    const output = {
       ok: true,
       conversacion_id: conv.id,
       resultado: result,
       capacidades: { borrador: true, confirmacion: false, emision: false },
-    }, 200, origin);
+    };
+    const save = await admin.rpc("complete_chat_interaction", {
+      p_conversation_id: conv.id,
+      p_emisor_id: emisorId,
+      p_interaction_id: interactionId,
+      p_payload_hash: payloadHash,
+      p_lease_token: leaseToken,
+      p_user_content: message,
+      p_assistant_content: assistantText,
+      p_pending: result.accion === "emitir_factura" ? result : null,
+      p_keep_pending: keepPending,
+      p_response: output,
+    });
+    if (save.error) {
+      console.error("chat-api complete_chat_interaction", "conv=" + conv.id, (save.error.message ?? "").slice(0, 200));
+      return response({ error: "El resultado no pudo guardarse de forma segura. Reintentá el mismo mensaje." }, 503, origin);
+    }
+
+    return response(output, 200, origin);
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") {
       return response({ error: "El asistente tardó demasiado en responder." }, 504, origin);
