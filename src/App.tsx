@@ -373,7 +373,7 @@ function App() {
         id: "borrador-" + conversation.id,
         role: "assistant",
         text: "Abrí este borrador guardado. Podés continuar la conversación y revisar sus datos; todavía no se envía a ARCA.",
-        response: { ok: true, conversacion_id: conversation.id, resultado: conversation.pending_factura, capacidades: { borrador: true, confirmacion: false, emision: false } },
+        response: { ok: true, conversacion_id: conversation.id, resultado: conversation.pending_factura ?? undefined, capacidades: { borrador: true, confirmacion: false, emision: false } },
       });
       setLines(restored);
       setActiveView("asistente");
