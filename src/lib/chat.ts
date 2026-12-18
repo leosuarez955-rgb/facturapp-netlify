@@ -192,9 +192,9 @@ export async function obtenerUltimaConversacion(emisorId: string): Promise<Conve
 export async function enviarMensaje(
   emisorId: string,
   mensaje: string,
+  interactionId: string,
   conversacionId?: string,
-  nuevaConversacion = false,
-  interactionId: string
+  nuevaConversacion = false
 ): Promise<RespuestaChat> {
   const data = await post({
     action: "mensaje",
