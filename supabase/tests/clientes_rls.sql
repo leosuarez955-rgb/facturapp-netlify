@@ -71,7 +71,7 @@ begin
 end;
 $$;
 
-do $
+do $$
 declare
   affected integer := 0;
 begin
@@ -96,7 +96,7 @@ begin
     raise exception 'User A client was modified by cross-owner UPDATE';
   end if;
 end;
-$;
+$$;
 
 reset role;
 set role authenticated;
