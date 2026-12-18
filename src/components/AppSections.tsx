@@ -1,0 +1,300 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  FileText,
+  Landmark,
+  LoaderCircle,
+  ShieldCheck,
+} from "lucide-react";
+import { configReady, supabase } from "../lib/supabase";
+import { numeroARS, textoSeguro } from "../lib/chat";
+import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
+
+type AuthMode = "login" | "signup" | "reset";
+
+function getError(error: unknown): string {
+  return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
+}
+
+export function AuthScreen() {
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      if (!configReady) throw new Error("Falta configurar VITE_SUPABASE_ANON_KEY en las variables de entorno.");
+      if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+      } else if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        if (error) throw error;
+        if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
+      } else {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin,
+        });
+        if (error) throw error;
+        setMessage("Si el correo está registrado, recibirás instrucciones para recuperar el acceso.");
+      }
+    } catch (err) {
+      setError(getError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-shell">
+      <section className="auth-card">
+        <div className="brand-mark">
+          <Landmark size={23} />
+        </div>
+        <p className="eyebrow">FACTURACIÓN ELECTRÓNICA · ARCA</p>
+        <h1>Facturapp</h1>
+        <p className="muted">Prepará tus comprobantes y organizá tu información fiscal de manera sencilla.</p>
+
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={mode === "login" ? "active" : ""}
+            onClick={() => {
+              setMode("login");
+              setError("");
+              setMessage("");
+            }}
+          >
+            Ingresar
+          </button>
+          <button
+            type="button"
+            className={mode === "signup" ? "active" : ""}
+            onClick={() => {
+              setMode("signup");
+              setError("");
+              setMessage("");
+            }}
+          >
+            Crear cuenta
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="form-stack">
+          <label>
+            Correo electrónico
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              placeholder="titular@estudio.com.ar"
+            />
+          </label>
+          {mode !== "reset" && (
+            <label>
+              Contraseña
+              <input
+                type="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+          )}
+          {error && (
+            <div className="notice error">
+              <CircleAlert size={17} />
+              <span>{error}</span>
+            </div>
+          )}
+          {message && (
+            <div className="notice success">
+              <CheckCircle2 size={17} />
+              <span>{message}</span>
+            </div>
+          )}
+          <button className="primary-btn full" disabled={busy || !configReady}>
+            {busy ? <LoaderCircle className="spin" size={18} /> : null}
+            {mode === "login" ? "Ingresar al portal" : mode === "signup" ? "Crear cuenta" : "Enviar instrucciones"}
+          </button>
+        </form>
+
+        {mode === "login" && (
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              setMode("reset");
+              setError("");
+              setMessage("");
+            }}
+          >
+            Olvidé mi contraseña
+          </button>
+        )}
+        {mode === "reset" && (
+          <button type="button" className="text-btn" onClick={() => setMode("login")}>
+            Volver a ingresar
+          </button>
+        )}
+
+        <div className="security-note">
+          <ShieldCheck size={16} /> Sesión cifrada y protegida por Supabase Auth
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export function HistoryPanel({
+  facturas,
+  loading,
+  error,
+}: {
+  facturas: FacturaEmitida[];
+  loading: boolean;
+  error: string;
+}) {
+  if (loading) {
+    return <div className="history-empty"><LoaderCircle className="spin" size={22} /> Cargando comprobantes…</div>;
+  }
+  if (error) {
+    return <div className="history-empty"><CircleAlert size={20} /> {error}</div>;
+  }
+  if (!facturas.length) {
+    return (
+      <div className="history-empty">
+        <FileText size={24} />
+        <strong>Todavía no hay comprobantes registrados</strong>
+        <span>Los borradores preparados en esta versión no aparecen como comprobantes emitidos.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="history-list">
+      {facturas.map((factura) => {
+        const autorizado = factura.estado === "emitida" && /^\d{14}$/.test(factura.cae || "");
+        const estado = autorizado
+          ? "Autorizado"
+          : factura.estado === "pendiente_verificacion"
+          ? "Pendiente de verificación"
+          : factura.estado === "rechazada"
+          ? "Rechazado"
+          : "Revisar registro";
+        const operacion = factura.tipo_operacion === "nota_credito"
+          ? "Nota de crédito"
+          : factura.tipo_operacion === "nota_debito"
+          ? "Nota de débito"
+          : "Factura";
+        const fecha = factura.fecha_emision || factura.created_at;
+        const fechaDate = fecha
+          ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? `${fecha}T12:00:00` : fecha)
+          : null;
+        const fechaLabel = fechaDate && !Number.isNaN(fechaDate.getTime())
+          ? fechaDate.toLocaleDateString("es-AR")
+          : "Fecha no informada";
+
+        return (
+          <article className="history-card" key={factura.id}>
+            <div className="history-card-head">
+              <div>
+                <strong>{operacion} {factura.tipo_comprobante || ""}</strong>
+                <small>
+                  PV {String(factura.punto_venta ?? 0).padStart(4, "0")} · Nº {factura.numero_comprobante ?? "Sin número"}
+                </small>
+              </div>
+              <span className={`history-status ${autorizado ? "authorized" : "pending"}`}>{estado}</span>
+            </div>
+            <div className="history-card-body">
+              <span>{textoSeguro(factura.receptor_razon_social, "Receptor no informado")}</span>
+              <span>{textoSeguro(factura.concepto, "Concepto no informado")}</span>
+            </div>
+            <div className="history-card-foot">
+              <small>{fechaLabel}</small>
+              <strong className="mono">{numeroARS(factura.importe_total)}</strong>
+            </div>
+            {factura.cae && (
+              <small className="history-cae">CAE: {factura.cae} · Vto.: {factura.cae_vencimiento || "No informado"}</small>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function DraftCard({ response }: { response: RespuestaChat }) {
+  const result = response.resultado;
+  if (!result || typeof result !== "object") return null;
+
+  const receptor = result.receptor && typeof result.receptor === "object" ? result.receptor : {};
+  const missing = Array.isArray(result.campos_faltantes)
+    ? result.campos_faltantes.filter((value): value is string => typeof value === "string")
+    : [];
+
+  return (
+    <div className="draft-card">
+      <div className="draft-title">
+        <div className="draft-title-left">
+          <span className="letra-badge">{textoSeguro(result.tipo_comprobante, "?")}</span>
+          <div>
+            <strong>Vista previa del borrador</strong>
+            <small>No es un comprobante autorizado</small>
+          </div>
+        </div>
+        <span className="draft-tag incomplete">Borrador</span>
+      </div>
+
+      <div className="draft-grid">
+        <div>
+          <span>COMPROBANTE</span>
+          <strong>Tipo {textoSeguro(result.tipo_comprobante, "A definir")}</strong>
+        </div>
+        <div>
+          <span>CONCEPTO</span>
+          <strong>{textoSeguro(result.concepto, "A definir")}</strong>
+        </div>
+        <div className="full-span">
+          <span>RECEPTOR</span>
+          <strong>{textoSeguro(receptor.razon_social, "A definir")}</strong>
+          <small>{textoSeguro(receptor.cuit || receptor.dni, "Consumidor final")}</small>
+        </div>
+      </div>
+
+      <div className="amount-row">
+        <span>Total estimado</span>
+        <strong className="mono">{numeroARS(result.importe_total)}</strong>
+      </div>
+
+      {missing.length > 0 && (
+        <div className="missing">
+          <strong>Datos que faltan</strong>
+          <ul>
+            {missing.slice(0, 8).map((value, index) => (
+              <li key={`${value}-${index}`}>{value}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="notice" style={{ marginTop: "0.75rem" }}>
+        <ShieldCheck size={17} />
+        <span>Revisá los datos. Este borrador no tiene número, CAE ni validez fiscal.</span>
+      </div>
+    </div>
+  );
+}
