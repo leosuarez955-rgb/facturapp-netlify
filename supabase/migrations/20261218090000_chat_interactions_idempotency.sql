@@ -17,7 +17,9 @@ create table if not exists public.chat_interactions (
   check (
     (status = 'completed' and response is not null and lease_token is null and lease_until is null)
     or
-    (status in ('processing', 'retryable') and response is null)
+    (status = 'processing' and response is null and lease_token is not null and lease_until is not null)
+    or
+    (status = 'retryable' and response is null and lease_token is null and lease_until is null)
   )
 );
 
@@ -86,6 +88,22 @@ begin
   if v_interaction.status = 'completed' then
     return pg_catalog.jsonb_build_object('status', 'completed', 'response', v_interaction.response);
   end if;
+
+  -- Recover abandoned workers before checking the per-conversation lock.
+  -- A stale processing row must not block a new interaction indefinitely.
+  update public.chat_interactions
+  set status = 'retryable',
+      lease_token = null,
+      lease_until = null,
+      updated_at = pg_catalog.now()
+  where conversation_id = p_conversation_id
+    and status = 'processing'
+    and lease_until <= pg_catalog.now();
+
+  select * into v_interaction
+  from public.chat_interactions
+  where interaction_id = p_interaction_id
+  for update;
 
   if v_interaction.status = 'processing'
      and v_interaction.lease_until > pg_catalog.now() then
