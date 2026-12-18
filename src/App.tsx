@@ -33,8 +33,13 @@ function getError(error: unknown): string {
 }
 
 async function hashInteractionRequest(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  } catch {
+    // If Web Crypto is unavailable, keep sending functional without session persistence.
+    return "";
+  }
 }
 
 const INTERACTION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -347,9 +352,9 @@ function App() {
     const storageKey = `facturapp:pending-interaction:${emisorId}`;
     let storedInteractionId: string | null = null;
     try {
-      const raw = sessionStorage.getItem(storageKey);
+      const raw = fingerprint ? sessionStorage.getItem(storageKey) : null;
       const stored = raw ? JSON.parse(raw) as { fingerprint?: unknown; id?: unknown } : null;
-      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
+      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id))
         storedInteractionId = stored.id;
       }
     } catch {
@@ -360,7 +365,7 @@ function App() {
       : storedInteractionId ?? crypto.randomUUID();
     pendingInteractionRef.current = { requestKey, id: interactionId };
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id: interactionId }));
+      if (fingerprint) sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id: interactionId }));
     } catch {
       // Storage may be unavailable; do not block sending the message.
     }
