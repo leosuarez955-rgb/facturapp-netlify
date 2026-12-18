@@ -1,28 +1,36 @@
-# Facturapp — frontend para Netlify
+# Facturapp — prototipo de asistencia para facturación
 
-Frontend nuevo y mínimo de Facturapp con React + Vite, pensado para desplegarse en Netlify y reutilizar el proyecto Supabase existente. No incluye backend, claves privadas ni funciones de emisión.
+Frontend React + Vite para ayudar a monotributistas, profesionales independientes y pequeños comercios a preparar borradores de comprobantes y comprender sus datos fiscales desde el celular.
+
+## Alcance de esta versión
+- Inicio de sesión con Supabase Auth.
+- Selección del emisor autorizado para la cuenta.
+- Asistente conversacional para preparar vistas previas de facturas y notas.
+- Identificación de datos faltantes y presentación de importes estimados.
+- **No emite comprobantes, no solicita CAE y no genera comprobantes fiscales válidos.**
+- La vista previa es un borrador de trabajo; no equivale a un comprobante ni acredita una operación fiscal.
 
 ## Configuración local
 1. Instalar Node.js 20.19+ (LTS).
 2. Copiar `.env.example` a `.env.local`.
-3. Completar `VITE_SUPABASE_ANON_KEY` con la clave **publicable/anon** del proyecto Supabase. Nunca usar `service_role` ni una clave secreta en el frontend.
-4. Ejecutar `npm install`, `npm run dev`.
+3. Completar `VITE_SUPABASE_ANON_KEY` con la clave pública/anon del proyecto. Nunca usar `service_role` ni una clave secreta en el frontend.
+4. Ejecutar `npm install` y `npm run dev`.
 5. Validar con `npm test` y `npm run build`.
 
-## Despliegue en Netlify
-1. Subir este proyecto a un repositorio GitHub nuevo (o importar la carpeta desde Git).
-2. En Netlify, Add new site → Import an existing project → elegir el repositorio.
-3. Build command: `npm run build`; publish directory: `dist`.
-4. En Site configuration → Environment variables, agregar:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-5. Deploy preview primero. No configurar producción hasta validar login y chat.
+## Variables de entorno
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
-## IMPORTANTE: autorizar el dominio en la Edge Function existente
-La función `chat-api` actual tiene una lista de orígenes permitidos codificada en `ALLOWED_ORIGINS`. Antes de que funcione el chat desde el dominio Netlify, el administrador deberá agregar el dominio exacto del sitio (por ejemplo `https://nombre-del-sitio.netlify.app`) a esa lista y desplegar la función actualizada. No cambiar los secretos, las políticas RLS ni la base de datos para esta tarea. No deshabilitar CORS.
+## Seguridad y despliegue
+El frontend ya no expone una acción para confirmar o emitir facturas. Sin embargo, esto **no sustituye un bloqueo del lado del servidor**.
 
-## Límites intencionales
-- Usa exclusivamente `chat-api` para las operaciones de chat y listado de emisores.
-- La sesión se maneja con Supabase Auth.
-- No se implementa confirmación ni emisión de comprobantes. El backend existente responde `409` si se intenta confirmar.
-- La app solo presenta borradores preliminares y respuestas del asistente.
+La auditoría del backend desplegado detectó que `emitir-factura` todavía admite una vía de acceso con JWT de usuario. Antes de publicar esta versión como prototipo de uso externo, esa vía debe cerrarse en la Edge Function y debe verificarse que solo el flujo interno autorizado pueda invocarla. También debe revisarse el circuito de confirmación de `chat-api`.
+
+No desplegar esta rama a producción hasta completar esa corrección del backend y validar autenticación, propiedad del emisor y RLS. Mantener secretos exclusivamente en Supabase. No deshabilitar CORS como solución de seguridad.
+
+## Próximas etapas
+1. Cerrar la ruta directa de emisión desde usuarios.
+2. Separar borradores de comprobantes emitidos en el modelo de datos.
+3. Incorporar agenda de clientes e historial.
+4. Implementar idempotencia durable y recuperación antes de habilitar cualquier emisión real.
+5. Añadir información fiscal y recordatorios como módulos opcionales.
