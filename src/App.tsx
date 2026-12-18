@@ -254,25 +254,24 @@ function App() {
           return;
         }
         setConversationId(conversation.id);
-        let lastAssistantId: string | undefined;
-        for (const message of conversation.mensajes) {
-          if (message.role === "assistant") lastAssistantId = message.id;
-        }
         const restoredLines: ChatLine[] = conversation.mensajes.map((message) => ({
           id: message.id,
           role: message.role === "user" ? "user" : "assistant",
-          text: message.content,
-          ...(conversation.pending_factura && message.id === lastAssistantId
-            ? {
-                response: {
-                  ok: true,
-                  conversacion_id: conversation.id,
-                  resultado: conversation.pending_factura,
-                  capacidades: { borrador: true, confirmacion: false, emision: false }
-                } satisfies RespuestaChat
-              }
-            : {})
+          text: message.content
         }));
+        if (conversation.pending_factura) {
+          restoredLines.push({
+            id: `borrador-${conversation.id}`,
+            role: "assistant",
+            text: "Recuperé el borrador pendiente de esta conversación para que puedas revisarlo.",
+            response: {
+              ok: true,
+              conversacion_id: conversation.id,
+              resultado: conversation.pending_factura,
+              capacidades: { borrador: true, confirmacion: false, emision: false }
+            }
+          });
+        }
         setLines(restoredLines);
       })
       .catch((error) => {
