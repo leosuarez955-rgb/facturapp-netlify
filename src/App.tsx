@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Send,
   ShieldCheck,
+  Trash2,
   UserRound,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
@@ -61,7 +62,8 @@ function App() {
   const [borradores, setBorradores] = useState<BorradorGuardado[]>([]);
   const [loadingBorradores, setLoadingBorradores] = useState(false);
   const [borradoresError, setBorradoresError] = useState("");
-  const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);\n  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
+  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftsReload, setDraftsReload] = useState(0);
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
