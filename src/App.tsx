@@ -113,7 +113,7 @@ function App() {
         setEmisores(items);
         setEmisorId((current) => (items.some((e) => e.id === current) ? current : items[0]?.id ?? ""));
         if (!items.length) {
-          setScreenError("Tu cuenta no tiene emisores activos asignados. Contactá al administrador de Facturapp.");
+          setScreenError("Todavía no hay datos de quien factura vinculados a tu cuenta. Para empezar, necesitás que se carguen tus datos fiscales.");
         }
       })
       .catch((err) => {
@@ -335,7 +335,7 @@ function App() {
         <aside className="sidebar">
           <div className="side-heading">
             <Building2 size={17} />
-            <span>Contribuyente Emisor</span>
+            <span>Datos de quien factura</span>
           </div>
 
           {loadingEmisores ? (
@@ -376,7 +376,7 @@ function App() {
                 <strong className="mono">{currentEmisor.cuit || "No informado"}</strong>
               </div>
               <div className="emisor-row">
-                <span className="emisor-label">CONDICIÓN IVA</span>
+                <span className="emisor-label">SITUACIÓN FRENTE AL IVA</span>
                 <strong>{currentEmisor.condicion_iva || "No informada"}</strong>
               </div>
               <div className="emisor-row">
