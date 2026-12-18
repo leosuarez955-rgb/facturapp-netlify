@@ -329,6 +329,57 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, facturas: facturas ?? [] }, 200, origin);
     }
 
+    // Recuperar la última conversación web abierta del emisor autenticado.
+    if (action === "obtener_ultima_conversacion") {
+      const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
+      if (!ID_RE.test(emisorId)) {
+        return response({ error: "Identificador de emisor inválido." }, 400, origin);
+      }
+
+      const { data: emisor, error: emisorError } = await admin.from("emisores")
+        .select("id")
+        .eq("id", emisorId)
+        .eq("owner_user_id", auth.user.id)
+        .maybeSingle();
+      if (emisorError || !emisor) {
+        return response({ error: "Emisor no autorizado." }, 403, origin);
+      }
+
+      const { data: conv, error: convError } = await admin.from("conversaciones")
+        .select("id,pending_factura,created_at")
+        .eq("emisor_id", emisorId)
+        .eq("telefono", "web:" + auth.user.id)
+        .eq("canal", "web")
+        .eq("estado", "abierta")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (convError) {
+        return response({ error: "No se pudo recuperar la conversación." }, 500, origin);
+      }
+      if (!conv) return response({ ok: true, conversacion: null }, 200, origin);
+
+      const { data: mensajes, error: mensajesError } = await admin.from("mensajes")
+        .select("id,role,content,created_at")
+        .eq("conversacion_id", conv.id)
+        .order("created_at", { ascending: true })
+        .limit(60);
+
+      if (mensajesError) {
+        return response({ error: "No se pudo recuperar el historial de la conversación." }, 500, origin);
+      }
+
+      return response({
+        ok: true,
+        conversacion: {
+          id: conv.id,
+          pending_factura: conv.pending_factura,
+          mensajes: mensajes ?? [],
+        },
+      }, 200, origin);
+    }
+
     // La emisión permanece deshabilitada durante la etapa de prototipo.
     if (action === "confirmar") {
       return response({
