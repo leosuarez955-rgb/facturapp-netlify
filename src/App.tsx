@@ -14,7 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 
@@ -61,7 +61,7 @@ function App() {
   const [borradores, setBorradores] = useState<BorradorGuardado[]>([]);
   const [loadingBorradores, setLoadingBorradores] = useState(false);
   const [borradoresError, setBorradoresError] = useState("");
-  const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
+  const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);\n  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftsReload, setDraftsReload] = useState(0);
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -259,6 +259,28 @@ function App() {
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function deleteSavedDraft(id: string) {
+    if (!emisorId || deletingDraftId || openingDraftId) return;
+    const confirmed = window.confirm("¿Eliminar este borrador? Esta acción no se puede deshacer. La conversación se conservará, pero el borrador dejará de estar disponible.");
+    if (!confirmed) return;
+    setDeletingDraftId(id);
+    setBorradoresError("");
+    try {
+      await eliminarBorrador(emisorId, id);
+      setBorradores((current) => current.filter((item) => item.id !== id));
+      setLines((current) => current.map((line) =>
+        line.response?.conversacion_id === id
+          ? { ...line, text: "Eliminaste este borrador. La conversación se conservó.", response: undefined }
+          : line
+      ));
+      if (conversationId === id) setConversationId(id);
+    } catch (error) {
+      setBorradoresError(getError(error));
+    } finally {
+      setDeletingDraftId(null);
     }
   }
 
@@ -609,7 +631,17 @@ function App() {
                     <article className="history-card" key={item.id}>
                       <div className="history-card-head"><div><strong>{tipo} {f.tipo_comprobante || ""}</strong><small>{receptor}</small></div><span className="history-status pending">Borrador</span></div>
                       <div className="history-card-body"><span>{textoSeguro(f.concepto, "Concepto pendiente")}</span><span>{numeroARS(f.importe_total)}</span></div>
-                      <div className="history-card-foot"><small>{fecha}</small><button type="button" className="text-btn" onClick={() => void openSavedDraft(item.id)} disabled={openingDraftId !== null}>{openingDraftId === item.id ? "Abriendo…" : "Abrir borrador"}</button></div>
+                      <div className="history-card-foot">
+                        <small>{fecha}</small>
+                        <div className="draft-actions">
+                          <button type="button" className="text-btn" onClick={() => void openSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null}>
+                            {openingDraftId === item.id ? "Abriendo…" : "Abrir borrador"}
+                          </button>
+                          <button type="button" className="text-btn danger-btn" onClick={() => void deleteSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null} aria-label="Eliminar borrador">
+                            <Trash2 size={14} /> {deletingDraftId === item.id ? "Eliminando…" : "Eliminar"}
+                          </button>
+                        </div>
+                      </div>
                     </article>
                   );
                 })}
