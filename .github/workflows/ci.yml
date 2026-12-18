@@ -19,6 +19,10 @@ jobs:
           node-version: "20.19"
       - name: Install dependencies
         run: npm install
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name, v.severity, JSON.stringify(v.fixAvailable));"
       - name: Run tests
         run: npm test
       - name: Build frontend
