@@ -34,7 +34,7 @@ select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111
 insert into public.clientes (emisor_id, nombre, cuit)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Cliente A', '20123456786');
 
-do $
+do $$
 begin
   if not has_table_privilege(current_user, 'public.emisores', 'select') then
     raise exception 'Authenticated role must have SELECT on emisores for owner checks';
