@@ -668,6 +668,7 @@ Deno.serve(async (req: Request) => {
     });
     if (save.error) {
       console.error("chat-api complete_chat_interaction", "conv=" + conv.id, (save.error.message ?? "").slice(0, 200));
+      await releaseInteraction();
       return response({ error: "El resultado no pudo guardarse de forma segura. Reintentá el mismo mensaje." }, 503, origin);
     }
     activeInteraction = null;
