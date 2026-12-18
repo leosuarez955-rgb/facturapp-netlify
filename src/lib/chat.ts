@@ -193,12 +193,14 @@ export async function enviarMensaje(
   emisorId: string,
   mensaje: string,
   conversacionId?: string,
-  nuevaConversacion = false
+  nuevaConversacion = false,
+  interactionId: string
 ): Promise<RespuestaChat> {
   const data = await post({
     action: "mensaje",
     emisor_id: emisorId,
     mensaje,
+    interaction_id: interactionId,
     ...(conversacionId ? { conversacion_id: conversacionId } : {}),
     ...(nuevaConversacion ? { nueva_conversacion: true } : {})
   });
