@@ -28,23 +28,11 @@ export type ResultadoChat = {
   resumen_confirmacion?: string | null;
 };
 
-export type FacturaEmitida = {
-  id?: string;
-  tipo_comprobante?: string;
-  punto_venta?: number;
-  numero_comprobante?: number;
-  estado?: string;
-  cae?: string | null;
-  cae_vencimiento?: string | null;
-  fecha_emision?: string | null;
-};
-
 export type RespuestaChat = {
   ok?: boolean;
   conversacion_id?: string;
   resultado?: ResultadoChat;
   estado?: string;
-  factura?: FacturaEmitida | null;
   mensaje?: string;
   error?: string;
   aviso?: string;
@@ -56,7 +44,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-async function post(body: Record<string, unknown>, allowAccepted202 = false): Promise<Record<string, unknown>> {
+async function post(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !session?.access_token) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
   let response: Response;
@@ -79,7 +67,7 @@ async function post(body: Record<string, unknown>, allowAccepted202 = false): Pr
   let payload: unknown;
   try { payload = await response.json(); } catch { payload = null; }
   const record = asRecord(payload);
-  const statusOk = response.ok || (allowAccepted202 && response.status === 202);
+  const statusOk = response.ok;
   if (!statusOk || !record || typeof record.error === "string") {
     const message = record && typeof record.error === "string" ? record.error : "";
     if (response.status === 401) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
@@ -106,15 +94,6 @@ export async function enviarMensaje(emisorId: string, mensaje: string, conversac
     mensaje,
     ...(conversacionId ? { conversacion_id: conversacionId } : {})
   });
-  return data as RespuestaChat;
-}
-
-export async function confirmarFactura(emisorId: string, conversacionId: string): Promise<RespuestaChat> {
-  const data = await post({
-    action: "confirmar",
-    emisor_id: emisorId,
-    conversacion_id: conversacionId
-  }, true);
   return data as RespuestaChat;
 }
 
