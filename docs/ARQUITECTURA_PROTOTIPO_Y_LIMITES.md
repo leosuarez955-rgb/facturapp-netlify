@@ -1,51 +1,56 @@
 # Estado funcional y límites del prototipo
 
-## Funciones que el backend de esta rama admite hoy
+## Funciones incorporadas en esta rama
 
-La Edge Function `chat-api` implementa estas acciones para una sesión autenticada:
+La Edge Function `chat-api` contempla estas acciones para una sesión autenticada:
 
 - `listar_emisores`: lista emisores cuyo `owner_user_id` coincide con el usuario.
-- `listar_facturas`: consulta los últimos 50 registros de `facturas_emitidas` del emisor autorizado.
-- `obtener_ultima_conversacion`: recupera la última conversación web abierta del emisor y sus últimos 60 mensajes.
-- `mensaje`: procesa una instrucción, valida los datos y guarda el turno mediante `guardar_turno_chat`.
-- `confirmar`: rechaza expresamente la confirmación; el prototipo no emite ni solicita CAE.
+- `listar_facturas`: consulta hasta 50 registros de `facturas_emitidas` del emisor autorizado.
+- `obtener_ultima_conversacion`: recupera la última conversación web abierta y sus últimos mensajes.
+- `listar_borradores`: lista hasta 50 conversaciones web abiertas del usuario y emisor que contienen `pending_factura`.
+- `obtener_borrador`: recupera una conversación elegida, validando titularidad, emisor, canal y usuario web.
+- `mensaje`: reserva la interacción con `claim_chat_interaction`, procesa el mensaje y guarda los mensajes, el borrador y la respuesta mediante `complete_chat_interaction`.
+- `confirmar`: rechaza la confirmación; el prototipo no emite ni solicita CAE.
 
-## Límites comprobados
+## Modelo funcional actual
 
-1. El borrador se almacena en `conversaciones.pending_factura`, un único campo JSON por conversación. No existe una colección de borradores independiente.
-2. La interfaz recupera solo la última conversación abierta. Al iniciar otra conversación, los borradores anteriores no tienen una pantalla de consulta y selección.
-3. No se encontró una acción de agenda de clientes ni una tabla de clientes en el contrato de la función revisada. No se debe simular una agenda persistente en el navegador.
-4. El historial `listar_facturas` consulta `facturas_emitidas`; no incluye borradores conversacionales.
-5. `guardar_turno_chat` recibe `p_interaction_id: null` en el flujo web revisado. Por tanto, no ofrece deduplicación durable de mensajes por interacción.
-6. La interfaz puede mostrar un error de red aunque el servidor haya terminado de procesar una solicitud. Sin una clave de idempotencia validada y persistida por el backend, reintentar automáticamente sería inseguro.
+1. El borrador se almacena en `conversaciones.pending_factura`: hay un borrador vigente por conversación, no una entidad independiente de borradores.
+2. La sección “Borradores” permite localizar y abrir conversaciones web abiertas con un borrador pendiente.
+3. El historial consulta `facturas_emitidas` y no mezcla borradores con comprobantes registrados como emitidos.
+4. No existe todavía una agenda persistente de clientes. No simularla con almacenamiento local como si fuera información sincronizada.
+5. Los mensajes del chat usan una clave UUID de interacción. El backend compara una huella del usuario, emisor, conversación y mensaje para rechazar la reutilización de una clave con otro contenido.
+6. Una interacción completada conserva su respuesta para permitir reintentos sin duplicar mensajes. Los leases recuperan reservas abandonadas; la ventana actual es de 90 segundos y debe contrastarse con los timeouts operativos reales.
 
-## Próxima implementación recomendada
+## Idempotencia del chat: estado de despliegue
 
-### Fase A: recuperar borradores existentes sin alterar el esquema
+La rama contiene:
 
-- Agregar una acción autenticada para listar conversaciones web del emisor que tengan `pending_factura` no nulo.
-- Agregar recuperación de una conversación por identificador, siempre validando propietario, emisor, canal y usuario web.
-- Mostrar una sección “Borradores” separada del historial de comprobantes.
-- Permitir abrir y continuar un borrador existente sin confundirlo con un comprobante emitido.
-- No permitir que un borrador se muestre como autorizado, numerado o con CAE.
+- Migración `20261218090000_chat_interactions_idempotency.sql`.
+- RPC `claim_chat_interaction`, `complete_chat_interaction` y `release_chat_interaction`.
+- Integración de estas RPC en `chat-api`.
+- Clave de interacción generada por el frontend y persistencia temporal de su identificador en `sessionStorage`.
+- Pruebas SQL y de concurrencia ejecutadas sobre un PostgreSQL descartable en CI.
 
-### Fase B: agenda de clientes
+**Todavía no está activa en el proyecto Supabase remoto:** la migración no se ejecutó y la Edge Function no se desplegó. El PostgreSQL efímero valida la migración contra fixtures de prueba; no reemplaza una validación de integración en un entorno Supabase aislado ni garantiza por sí solo compatibilidad total con el proyecto remoto.
 
-Antes de crear la agenda persistente, definir tabla, claves de propiedad, RLS, índices y validaciones. La agenda debe pertenecer al emisor y no al navegador. Evitar almacenar CUIT/DNI innecesarios y validar los datos en servidor.
+Orden obligatorio:
+1. Verificar el esquema remoto en modo solo lectura.
+2. Aplicar y probar la migración en un entorno aislado compatible.
+3. Validar permisos, RLS, concurrencia, leases y recuperación.
+4. Desplegar `chat-api` solo después de aplicar correctamente la migración en ese mismo entorno.
+5. Probar manualmente el flujo con cuenta y emisor de prueba.
 
-### Fase C: idempotencia y seguridad de emisión
+## Riesgos y trabajo pendiente
 
-La idempotencia durable, el registro de operaciones, el bloqueo de secuencias y la reconciliación con ARCA requieren el diseño de base de datos ya documentado en la auditoría. La emisión debe continuar bloqueada hasta completar pruebas de concurrencia y recuperación.
-
-### Fase D: idempotencia de mensajes web
-
-Se preparó en la rama una migración propuesta y una integración de Edge Function para reservar cada interacción, deduplicar reintentos, persistir la respuesta con los mensajes y recuperar solicitudes tras un timeout. Ver `docs/IDEMPOTENCIA_CHAT.md`.
-
-**No está activa:** la migración no se ejecutó y la Edge Function no se desplegó. Se requieren pruebas de concurrencia, leases, permisos y recuperación en una rama Supabase de desarrollo antes de cualquier despliegue.
+- La idempotencia de mensajes no equivale a idempotencia de emisión.
+- No se implementó todavía el registro durable de operaciones de emisión, reservas serializadas de numeración ni reconciliación integral con ARCA.
+- Las funciones de emisión y verificación requieren una revisión independiente antes de cualquier habilitación. La emisión permanece bloqueada.
+- La agenda de clientes requiere diseño de tabla, propiedad por emisor, RLS, índices y validaciones.
+- La clave en `sessionStorage` no se comparte entre dispositivos y no sobrevive al cierre definitivo de la pestaña.
 
 ## Restricciones operativas
 
-- Este documento y el código de esta rama no modifican el proyecto Supabase desplegado ni el sitio publicado en Netlify.
+- Los cambios de esta rama no modifican Supabase ni el sitio publicado en Netlify.
 - No ejecutar migraciones ni SQL automáticamente.
 - No habilitar `FACTURAPP_EMISSION_ENABLED`.
 - No usar producción de ARCA ni emitir comprobantes reales durante el prototipo.
