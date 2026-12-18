@@ -166,7 +166,8 @@ export async function enviarMensaje(
     action: "mensaje",
     emisor_id: emisorId,
     mensaje,
-    ...(conversacionId ? { conversacion_id: conversacionId } : {})
+    ...(conversacionId ? { conversacion_id: conversacionId } : {}),
+    ...(nuevaConversacion ? { nueva_conversacion: true } : {})
   });
   return data as RespuestaChat;
 }
