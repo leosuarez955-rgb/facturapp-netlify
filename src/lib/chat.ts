@@ -46,6 +46,19 @@ export type FacturaEmitida = {
   created_at?: string | null;
 };
 
+export type MensajeGuardado = {
+  id: string;
+  role: "user" | "assistant" | string;
+  content: string;
+  created_at?: string;
+};
+
+export type ConversacionRecuperada = {
+  id: string;
+  pending_factura: ResultadoChat | null;
+  mensajes: MensajeGuardado[];
+};
+
 export type RespuestaChat = {
   ok?: boolean;
   conversacion_id?: string;
@@ -116,7 +129,39 @@ export async function listarFacturas(emisorId: string): Promise<FacturaEmitida[]
   });
 }
 
-export async function enviarMensaje(emisorId: string, mensaje: string, conversacionId?: string): Promise<RespuestaChat> {
+export async function obtenerUltimaConversacion(emisorId: string): Promise<ConversacionRecuperada | null> {
+  const data = await post({ action: "obtener_ultima_conversacion", emisor_id: emisorId });
+  if (data.conversacion == null) return null;
+  const conversation = asRecord(data.conversacion);
+  if (!conversation || typeof conversation.id !== "string" || !Array.isArray(conversation.mensajes)) {
+    throw new Error("El servicio devolvió una conversación inesperada.");
+  }
+  const pending = asRecord(conversation.pending_factura);
+  const mensajes = conversation.mensajes.flatMap((item): MensajeGuardado[] => {
+    const message = asRecord(item);
+    if (!message || typeof message.id !== "string" || typeof message.role !== "string" || typeof message.content !== "string") {
+      return [];
+    }
+    return [{
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      created_at: typeof message.created_at === "string" ? message.created_at : undefined
+    }];
+  });
+  return {
+    id: conversation.id,
+    pending_factura: pending as ResultadoChat | null,
+    mensajes
+  };
+}
+
+export async function enviarMensaje(
+  emisorId: string,
+  mensaje: string,
+  conversacionId?: string,
+  nuevaConversacion = false
+): Promise<RespuestaChat> {
   const data = await post({
     action: "mensaje",
     emisor_id: emisorId,
