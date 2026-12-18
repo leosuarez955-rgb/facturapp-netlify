@@ -322,6 +322,15 @@ Deno.serve(async (req) => {
     const comprobante = body?.factura ?? body?.comprobante ?? body;
     const isInternalServiceCall = jwt === serviceRoleKey;
 
+    // Fail closed: even internal calls cannot emit during the prototype unless
+    // an explicit server-side feature flag is enabled.
+    if (Deno.env.get("FACTURAPP_EMISSION_ENABLED") !== "true") {
+      return jsonResponse(
+        { error: "La emisión está deshabilitada en el prototipo.", code: "emision_deshabilitada" },
+        423
+      );
+    }
+
     let emisor: any = null;
 
     if (isInternalServiceCall) {
@@ -350,6 +359,14 @@ Deno.serve(async (req) => {
     );
     const ambiente: "homologacion" | "produccion" =
       envRaw === "produccion" || envRaw === "prod" ? "produccion" : "homologacion";
+
+    // Production remains blocked even if the feature flag is accidentally enabled.
+    if (ambiente !== "homologacion") {
+      return jsonResponse(
+        { error: "El prototipo solo admite homologación; producción está bloqueada.", code: "ambiente_no_permitido" },
+        423
+      );
+    }
 
     const cuitEmisor = String(emisor.cuit ?? "").replace(/\D/g, "");
     const ptoVta = Number(comprobante?.punto_venta || emisor.punto_venta || 1);
