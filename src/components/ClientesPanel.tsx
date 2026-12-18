@@ -52,7 +52,7 @@ export function ClientesPanel({ emisorId }: { emisorId: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function load() {
+  async function load(isCurrent: () => boolean = () => true) {
     setLoading(true);
     setError("");
     const { data, error: loadError } = await supabase
@@ -60,6 +60,7 @@ export function ClientesPanel({ emisorId }: { emisorId: string }) {
       .select("id,emisor_id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
       .eq("emisor_id", emisorId)
       .order("nombre", { ascending: true });
+    if (!isCurrent()) return;
     if (loadError) setError(loadError.code === "42P01" || loadError.code === "PGRST205"
       ? "La agenda todavía no está habilitada en la base de datos. Falta aplicar la migración revisada."
       : loadError.message);
@@ -67,7 +68,11 @@ export function ClientesPanel({ emisorId }: { emisorId: string }) {
     setLoading(false);
   }
 
-  useEffect(() => { void load(); }, [emisorId]);
+  useEffect(() => {
+    let active = true;
+    void load(() => active);
+    return () => { active = false; };
+  }, [emisorId]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("es-AR");
