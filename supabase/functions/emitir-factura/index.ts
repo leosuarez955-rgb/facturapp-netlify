@@ -171,7 +171,7 @@ function firmarTRA(traXml: string, certPem: string, keyPem: string): string {
 }
 
 async function obtenerTicketWSAA(
-  supabaseAdmin: ReturnType<typeof createClient>,
+  supabaseAdmin: any,
   emisorId: string,
   ambiente: "homologacion" | "produccion",
   certPem: string,
@@ -316,7 +316,7 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+    const supabaseAdmin: any = createClient(supabaseUrl, serviceRoleKey);
 
     const body = await req.json();
     const comprobante = body?.factura ?? body?.comprobante ?? body;
