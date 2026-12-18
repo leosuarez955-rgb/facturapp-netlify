@@ -289,6 +289,7 @@ Deno.serve(async (req: Request) => {
   const token = (req.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return response({ error: "Debés iniciar sesión." }, 401, origin);
 
+  let activeInteraction: { conversationId: string; interactionId: string; leaseToken: string } | null = null;
   try {
     const { data: auth, error: authError } = await admin.auth.getUser(token);
     if (authError || !auth.user) return response({ error: "La sesión es inválida o venció." }, 401, origin);
@@ -536,12 +537,15 @@ Deno.serve(async (req: Request) => {
     if (claim.data.status !== "claimed") {
       return response({ error: "No se pudo reservar el procesamiento del mensaje." }, 503, origin);
     }
+    activeInteraction = { conversationId: conv.id, interactionId, leaseToken };
     const releaseInteraction = async () => {
+      if (!activeInteraction) return;
       await admin.rpc("release_chat_interaction", {
-        p_conversation_id: conv.id,
-        p_interaction_id: interactionId,
-        p_lease_token: leaseToken,
+        p_conversation_id: activeInteraction.conversationId,
+        p_interaction_id: activeInteraction.interactionId,
+        p_lease_token: activeInteraction.leaseToken,
       });
+      activeInteraction = null;
     };
 
     const { data: count, error: rateError } = await admin.rpc("registrar_mensaje_rate_limit", {
@@ -602,6 +606,7 @@ Deno.serve(async (req: Request) => {
     let result: any;
     try { result = JSON.parse(txt); } catch { await releaseInteraction(); return response({ error: "Respuesta del asistente no válida." }, 502, origin); }
     if (!validResult(result)) {
+      await releaseInteraction();
       return response({ error: "Respuesta del asistente no superó la validación." }, 502, origin);
     }
 
@@ -665,9 +670,22 @@ Deno.serve(async (req: Request) => {
       console.error("chat-api complete_chat_interaction", "conv=" + conv.id, (save.error.message ?? "").slice(0, 200));
       return response({ error: "El resultado no pudo guardarse de forma segura. Reintentá el mismo mensaje." }, 503, origin);
     }
+    activeInteraction = null;
 
     return response(output, 200, origin);
   } catch (e) {
+    if (activeInteraction) {
+      try {
+        await admin.rpc("release_chat_interaction", {
+          p_conversation_id: activeInteraction.conversationId,
+          p_interaction_id: activeInteraction.interactionId,
+          p_lease_token: activeInteraction.leaseToken,
+        });
+      } catch {
+        // The lease expires automatically if release itself is unavailable.
+      }
+      activeInteraction = null;
+    }
     if (e instanceof DOMException && e.name === "AbortError") {
       return response({ error: "El asistente tardó demasiado en responder." }, 504, origin);
     }
