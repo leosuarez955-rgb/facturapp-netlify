@@ -32,7 +32,7 @@ export function AuthScreen() {
     setError("");
     setMessage("");
     try {
-      if (!configReady) throw new Error("Falta configurar VITE_SUPABASE_ANON_KEY en las variables de entorno.");
+      if (!configReady) throw new Error("Faltan configurar VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY en las variables de entorno.");
       if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
@@ -152,7 +152,7 @@ export function AuthScreen() {
         )}
 
         <div className="security-note">
-          <ShieldCheck size={16} /> Sesión cifrada y protegida por Supabase Auth
+          <ShieldCheck size={16} /> Acceso protegido por Supabase Auth
         </div>
       </section>
     </main>
