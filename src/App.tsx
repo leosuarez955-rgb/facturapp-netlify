@@ -32,6 +32,13 @@ function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
+async function hashInteractionRequest(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const INTERACTION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function AuthScreen() {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -333,14 +340,40 @@ function App() {
     setScreenError("");
     const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
     setLines((prev) => [...prev, userLine]);
-    const requestKey = JSON.stringify([emisorId, conversationId ?? null, forceNewConversation, message]);
+    // Do not store the message or other personal data in browser storage.
+    // The fingerprint lets the same uncertain request reuse its UUID after reload.
+    const requestKey = JSON.stringify([emisorId, forceNewConversation, message]);
+    const fingerprint = await hashInteractionRequest(requestKey);
+    const storageKey = `facturapp:pending-interaction:${emisorId}`;
+    let storedInteractionId: string | null = null;
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      const stored = raw ? JSON.parse(raw) as { fingerprint?: unknown; id?: unknown } : null;
+      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
+        storedInteractionId = stored.id;
+      }
+    } catch {
+      // Storage may be unavailable; in-memory idempotency still applies.
+    }
     const interactionId = pendingInteractionRef.current?.requestKey === requestKey
       ? pendingInteractionRef.current.id
-      : crypto.randomUUID();
+      : storedInteractionId ?? crypto.randomUUID();
     pendingInteractionRef.current = { requestKey, id: interactionId };
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id: interactionId }));
+    } catch {
+      // Storage may be unavailable; do not block sending the message.
+    }
     try {
       const result = await enviarMensaje(emisorId, message, interactionId, conversationId, forceNewConversation);
       if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
+      try {
+        const raw = sessionStorage.getItem(storageKey);
+        const stored = raw ? JSON.parse(raw) as { id?: unknown } : null;
+        if (stored?.id === interactionId) sessionStorage.removeItem(storageKey);
+      } catch {
+        // A stale storage entry is harmless; the backend remains idempotent.
+      }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
       setForceNewConversation(false);
       const parsed = result.resultado;
