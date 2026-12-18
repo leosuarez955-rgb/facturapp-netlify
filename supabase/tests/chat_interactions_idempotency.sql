@@ -168,6 +168,36 @@ begin
     raise exception 'duplicate retry inserted extra messages: %', v_count;
   end if;
 
+  -- An incomplete follow-up must preserve the last complete saved draft.
+  v_result := public.claim_chat_interaction(
+    '22222222-2222-4222-8222-222222222222',
+    '11111111-1111-4111-8111-111111111111',
+    'aaaaaaaa-0000-4000-8000-000000000004',
+    repeat('e', 64),
+    v_token
+  );
+  if v_result->>'status' <> 'claimed' then
+    raise exception 'expected follow-up claim, got %', v_result;
+  end if;
+
+  perform public.complete_chat_interaction(
+    '22222222-2222-4222-8222-222222222222',
+    '11111111-1111-4111-8111-111111111111',
+    'aaaaaaaa-0000-4000-8000-000000000004',
+    repeat('e', 64),
+    v_token,
+    'Me falta confirmar un dato',
+    'Necesito un dato adicional.',
+    null,
+    true,
+    '{"ok":true,"resultado":{"accion":"info_faltante"}}'::jsonb
+  );
+
+  if (select pending_factura->>'importe_total' from public.conversaciones
+      where id = '22222222-2222-4222-8222-222222222222') <> '1000' then
+    raise exception 'incomplete follow-up erased the previously saved draft';
+  end if;
+
   -- A completed request remains replayable after its conversation is closed.
   update public.conversaciones
   set estado = 'cerrada'
