@@ -357,7 +357,6 @@ function App() {
       if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
         storedInteractionId = stored.id;
       }
-      }
     } catch {
       // Storage may be unavailable; in-memory idempotency still applies.
     }
