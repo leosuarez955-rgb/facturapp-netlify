@@ -647,7 +647,7 @@ Deno.serve(async (req: Request) => {
       : "Procesé tu mensaje. Revisá los datos antes de continuar.";
 
     // An incomplete follow-up must not erase a previously saved draft.
-    const keepPending = result.accion !== "emitir_factura" && result.accion !== "info_faltante";
+    const keepPending = result.accion !== "emitir_factura";
     const output = {
       ok: true,
       conversacion_id: conv.id,
