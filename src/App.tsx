@@ -636,6 +636,7 @@ function DraftCard({
           <span>RECEPTOR</span>
           <strong>{textoSeguro(receptor.razon_social, "A definir")}</strong>
           <small>{textoSeguro(receptor.cuit || receptor.dni, "Consumidor final")}</small>
+          <small>Condición IVA: {textoSeguro(receptor.condicion_iva, "A confirmar")}</small>
         </div>
       </div>
 
@@ -651,7 +652,7 @@ function DraftCard({
             ? "IVA · Tasa 0%"
             : `IVA · ${result.alicuota_iva ?? "A confirmar"}%`}
         </span>
-        <strong className="mono">{numeroARS(result.importe_iva)}</strong>
+        <strong className="mono">{numeroARS(result.importe_iva ?? 0)}</strong>
       </div>
       {(result.tipo_concepto === "servicios" || result.tipo_concepto === "productos_y_servicios") && (
         <div className="amount-row">
