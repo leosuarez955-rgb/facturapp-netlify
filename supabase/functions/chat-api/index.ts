@@ -488,26 +488,60 @@ Deno.serve(async (req: Request) => {
       conv = data;
     } else {
       const tel = "web:" + auth.user.id;
-      if (p?.nueva_conversacion !== true) {
-        const { data, error } = await admin.from("conversaciones")
-          .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
+      // The schema permits only one non-closed web conversation per issuer/user.
+      // A new operation closes the previous conversation first, preserving its messages.
+      const { data: existing, error: existingError } = await admin.from("conversaciones")
+        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
+        .eq("emisor_id", emisorId)
+        .eq("telefono", tel)
+        .eq("canal", "web")
+        .eq("estado", "abierta")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existingError) return response({ error: "No se pudo iniciar la conversación." }, 500, origin);
+
+      if (p?.nueva_conversacion === true && existing) {
+        if (existing.pending_factura != null) {
+          return response({
+            error: "Tenés un borrador pendiente. Abrilo desde Borradores antes de iniciar otra operación.",
+            code: "draft_pending",
+          }, 409, origin);
+        }
+        const closed = await admin.from("conversaciones")
+          .update({ estado: "cerrada" })
+          .eq("id", existing.id)
           .eq("emisor_id", emisorId)
-          .eq("telefono", tel)
-          .eq("canal", "web")
-          .eq("estado", "abierta")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (error) return response({ error: "No se pudo iniciar la conversación." }, 500, origin);
-        if (data) conv = data;
+          .eq("estado", "abierta");
+        if (closed.error) return response({ error: "No se pudo cerrar la operación anterior." }, 500, origin);
+      } else if (existing) {
+        conv = existing;
       }
+
       if (!conv) {
         const created = await admin.from("conversaciones")
           .insert({ emisor_id: emisorId, telefono: tel, canal: "web", estado: "abierta" })
           .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
           .single();
-        if (created.error || !created.data) return response({ error: "No se pudo iniciar la conversación." }, 500, origin);
-        conv = created.data;
+        if (created.error || !created.data) {
+          // Another request may have opened the conversation concurrently.
+          const { data: concurrent, error: concurrentError } = await admin.from("conversaciones")
+            .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
+            .eq("emisor_id", emisorId)
+            .eq("telefono", tel)
+            .eq("canal", "web")
+            .eq("estado", "abierta")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (concurrentError || !concurrent) {
+            console.error("chat-api create conversation", (created.error?.message ?? "empty insert response").slice(0, 180));
+            return response({ error: "No se pudo iniciar la conversación." }, 500, origin);
+          }
+          conv = concurrent;
+        } else {
+          conv = created.data;
+        }
       }
     }
 
