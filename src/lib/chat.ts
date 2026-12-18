@@ -96,9 +96,10 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
       body: JSON.stringify(body)
     });
   } catch {
-    throw new Error(navigator.onLine
-      ? "No pudimos conectar con el servicio. Puede que el dominio de Netlify aún no esté autorizado en Supabase."
-      : "No hay conexión a internet.");
+    const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+    throw new Error(isOffline
+      ? "No hay conexión a internet. Revisá tu conexión e intentá nuevamente."
+      : "No se pudo establecer conexión con el servicio. Puede deberse a un problema de red, una restricción CORS o una indisponibilidad temporal de Supabase. Este error no confirma que el dominio esté bloqueado. Si persiste, revisaremos la configuración y los registros del servicio.");
   }
 
   let payload: unknown;
@@ -108,8 +109,10 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
   if (!statusOk || !record || typeof record.error === "string") {
     const message = record && typeof record.error === "string" ? record.error : "";
     if (response.status === 401) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
-    if (response.status === 403) throw new Error(message || "El sitio no está autorizado para comunicarse con el servicio.");
+    if (response.status === 403) throw new Error(message || "El servicio rechazó la solicitud por permisos o configuración (403). Esto no demuestra por sí solo un problema de CORS.");
+    if (response.status === 404) throw new Error(message || "No se encontró la función solicitada (404). Puede que el backend todavía no tenga esta versión desplegada.");
     if (response.status === 429) throw new Error(message || "Llegaste al límite temporal. Esperá un minuto.");
+    if (response.status >= 500) throw new Error(message || "El servicio tuvo un problema interno. Intentá nuevamente más tarde.");
     throw new Error(message || `El servicio respondió con un error (${response.status || "respuesta inválida"}).`);
   }
   return record;
