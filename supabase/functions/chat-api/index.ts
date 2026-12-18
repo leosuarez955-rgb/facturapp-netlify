@@ -527,6 +527,9 @@ Deno.serve(async (req: Request) => {
     if (claim.data.status === "processing") {
       return response({ error: "Este mensaje ya se está procesando. Esperá unos segundos antes de reintentar.", code: "interaction_processing" }, 202, origin);
     }
+    if (claim.data.status === "busy") {
+      return response({ error: "Hay otro mensaje procesándose en esta conversación. Esperá a que termine y reintentá.", code: "conversation_busy" }, 202, origin);
+    }
     if (claim.data.status === "key_conflict") {
       return response({ error: "La clave de interacción ya fue usada con otro contenido.", code: "idempotency_key_conflict" }, 409, origin);
     }
