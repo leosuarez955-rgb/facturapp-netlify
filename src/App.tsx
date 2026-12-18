@@ -15,8 +15,8 @@ import {
   FileText,
 } from "lucide-react";
 import { configReady, supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, numeroARS, textoSeguro } from "./lib/chat";
-import type { Emisor, RespuestaChat } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, numeroARS, textoSeguro } from "./lib/chat";
+import type { Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 
 type ChatLine = {
   id: string;
@@ -183,6 +183,10 @@ function App() {
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
   const [screenError, setScreenError] = useState("");
+  const [activeView, setActiveView] = useState<"asistente" | "historial">("asistente");
+  const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
+  const [loadingFacturas, setLoadingFacturas] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -235,6 +239,26 @@ function App() {
       active = false;
     };
   }, [session?.access_token]);
+
+  useEffect(() => {
+    if (activeView !== "historial" || !emisorId) return;
+    let active = true;
+    setLoadingFacturas(true);
+    setHistoryError("");
+    listarFacturas(emisorId)
+      .then((items) => {
+        if (active) setFacturas(items);
+      })
+      .catch((error) => {
+        if (active) setHistoryError(getError(error));
+      })
+      .finally(() => {
+        if (active) setLoadingFacturas(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeView, emisorId]);
 
   useEffect(() => {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
@@ -360,6 +384,24 @@ function App() {
             </div>
           )}
 
+          <div className="side-nav" aria-label="Secciones de Facturapp">
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "asistente" ? "active" : ""}`}
+              onClick={() => setActiveView("asistente")}
+            >
+              <MessageCircle size={15} /> Asistente
+            </button>
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "historial" ? "active" : ""}`}
+              onClick={() => setActiveView("historial")}
+              disabled={!emisorId}
+            >
+              <FileText size={15} /> Comprobantes
+            </button>
+          </div>
+
           <div className="side-tip">
             <ShieldCheck size={16} />
             <p>En esta versión podés preparar y revisar borradores. No se emiten comprobantes ni se solicita el CAE.</p>
@@ -377,7 +419,7 @@ function App() {
           </button>
         </aside>
 
-        <section className="chat-panel">
+        <section className={`chat-panel ${activeView === "historial" ? "panel-hidden" : ""}`}>
           <div className="chat-heading">
             <div className="heading-icon">
               <MessageCircle size={19} />
@@ -501,7 +543,107 @@ function App() {
             <ShieldCheck size={14} /> Prototipo: solo prepara borradores. No autoriza ni emite comprobantes ante ARCA.
           </p>
         </section>
+        {activeView === "historial" && (
+          <section className="chat-panel history-panel">
+            <div className="chat-heading">
+              <div className="heading-icon">
+                <FileText size={19} />
+              </div>
+              <div>
+                <h2>Mis comprobantes</h2>
+                <p>Historial registrado para el emisor seleccionado.</p>
+              </div>
+              <button
+                type="button"
+                className="outline-btn history-refresh"
+                onClick={() => {
+                  setActiveView("asistente");
+                  requestAnimationFrame(() => setActiveView("historial"));
+                }}
+                disabled={loadingFacturas}
+              >
+                Actualizar
+              </button>
+            </div>
+            <HistoryPanel facturas={facturas} loading={loadingFacturas} error={historyError} />
+          </section>
+        )}
       </main>
+    </div>
+  );
+}
+
+function HistoryPanel({
+  facturas,
+  loading,
+  error,
+}: {
+  facturas: FacturaEmitida[];
+  loading: boolean;
+  error: string;
+}) {
+  if (loading) {
+    return <div className="history-empty"><LoaderCircle className="spin" size={22} /> Cargando comprobantes…</div>;
+  }
+  if (error) {
+    return <div className="history-empty"><CircleAlert size={20} /> {error}</div>;
+  }
+  if (!facturas.length) {
+    return (
+      <div className="history-empty">
+        <FileText size={24} />
+        <strong>Todavía no hay comprobantes registrados</strong>
+        <span>Los borradores preparados en esta versión no aparecen como comprobantes emitidos.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="history-list">
+      {facturas.map((factura) => {
+        const autorizado = factura.estado === "emitida" && /^\\d{14}$/.test(factura.cae || "");
+        const estado = autorizado
+          ? "Autorizado"
+          : factura.estado === "pendiente_verificacion"
+          ? "Pendiente de verificación"
+          : factura.estado === "rechazada"
+          ? "Rechazado"
+          : "Revisar registro";
+        const operacion = factura.tipo_operacion === "nota_credito"
+          ? "Nota de crédito"
+          : factura.tipo_operacion === "nota_debito"
+          ? "Nota de débito"
+          : "Factura";
+        const fecha = factura.fecha_emision || factura.created_at;
+        const fechaLabel = fecha && !Number.isNaN(new Date(fecha).getTime())
+          ? new Date(fecha).toLocaleDateString("es-AR")
+          : "Fecha no informada";
+
+        return (
+          <article className="history-card" key={factura.id}>
+            <div className="history-card-head">
+              <div>
+                <strong>{operacion} {factura.tipo_comprobante || ""}</strong>
+                <small>
+                  PV {String(factura.punto_venta ?? 0).padStart(4, "0")} · Nº {factura.numero_comprobante ?? "Sin número"}
+                </small>
+              </div>
+              <span className={`history-status ${autorizado ? "authorized" : "pending"}`}>{estado}</span>
+            </div>
+            <div className="history-card-body">
+              <span>{textoSeguro(factura.receptor_razon_social, "Receptor no informado")}</span>
+              <span>{textoSeguro(factura.concepto, "Concepto no informado")}</span>
+            </div>
+            <div className="history-card-foot">
+              <small>{fechaLabel}</small>
+              <strong className="mono">{numeroARS(factura.importe_total)}</strong>
+            </div>
+            {factura.cae && (
+              <small className="history-cae">CAE: {factura.cae} · Vto.: {factura.cae_vencimiento || "No informado"}</small>
+            )}
+          </article>
+        );
+      })}
     </div>
   );
 }
