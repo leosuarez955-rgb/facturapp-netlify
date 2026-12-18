@@ -74,14 +74,33 @@ $$;
 reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
-do $$
+do $
 begin
   if (select count(*) from public.clientes) <> 0 then
     raise exception 'User B can see User A client';
   end if;
 end;
-$$;
+$;
 insert into public.clientes (emisor_id, nombre, cuit)
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cliente B', '27234567899');
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+
+-- User A cannot delete a row owned by User B.
+delete from public.clientes
+where emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+do $
+begin
+  if (select count(*) from public.clientes where nombre = 'Cliente B') <> 1 then
+    raise exception 'User A deleted User B client';
+  end if;
+end;
+$;
 
 reset role;
