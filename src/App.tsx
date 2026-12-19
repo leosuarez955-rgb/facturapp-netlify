@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, mensajeModoBorrador, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
@@ -254,7 +254,7 @@ function App() {
       if (result.conversacion_id) setConversationId(result.conversacion_id);
       setForceNewConversation(false);
       const parsed = result.resultado;
-      const assistantText = textoSeguro(
+      const assistantText = mensajeModoBorrador(
         parsed?.mensaje_para_usuario,
         "Recibí la respuesta, pero no contiene un mensaje legible."
       );
@@ -282,7 +282,7 @@ function App() {
     const message = [
       "Quiero preparar una factura para este cliente de mi agenda. Usá estos datos como datos del receptor y no inventes los que falten:",
       details,
-      "Todavía faltan el monto y la descripción del producto o servicio. Pedime esos dos datos antes de preparar el borrador.",
+      "No inventes ni completes los campos pendientes. Pedime en un solo mensaje todos los datos que falten para poder preparar el borrador: CUIT válido cuando corresponda, condición frente al IVA, descripción concreta del bien o servicio e importe total. Conservá el nombre y cualquier otro dato que sí esté informado. No digas que vas a emitir o enviar el comprobante.",
     ].join("\n\n");
     clearPendingInteraction();
     setLines([]);
