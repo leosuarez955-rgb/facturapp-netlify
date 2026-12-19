@@ -8,6 +8,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://factur4pp.netlify.app",
   "https://deploy-preview-2--factur4pp.netlify.app",
   "https://deploy-preview-3--factur4pp.netlify.app",
+  "https://deploy-preview-4--factur4pp.netlify.app",
 ]);
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
@@ -733,6 +734,13 @@ Deno.serve(async (req: Request) => {
       result.requiere_confirmacion = false;
       result.resumen_confirmacion = buildResumenBorrador(result, emisor.punto_venta);
       result.mensaje_para_usuario = `Preparé el borrador para que revises los datos. Esta versión de Facturapp no lo envía a ARCA ni solicita CAE.\n\n${result.resumen_confirmacion}`;
+    }
+
+    if (result.accion === "info_faltante" && typeof result.mensaje_para_usuario === "string") {
+      result.mensaje_para_usuario = result.mensaje_para_usuario.replace(
+        /\bpara poder emitir (?:una )?(factura|nota de crédito|nota de débito|comprobante)\b/gi,
+        "para poder preparar el borrador de $1",
+      );
     }
 
     const assistantText = typeof result.mensaje_para_usuario === "string" && result.mensaje_para_usuario.trim()
