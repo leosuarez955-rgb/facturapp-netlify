@@ -70,6 +70,7 @@ function App() {
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const skipNextConversationRestoreRef = useRef(false);
 
   function clearPendingInteraction(forEmisorId = emisorId) {
     pendingInteractionRef.current = null;
@@ -134,6 +135,10 @@ function App() {
 
   useEffect(() => {
     if (!session || !emisorId || forceNewConversation) return;
+    if (skipNextConversationRestoreRef.current) {
+      skipNextConversationRestoreRef.current = false;
+      return;
+    }
     let active = true;
     obtenerUltimaConversacion(emisorId)
       .then((conversation) => {
@@ -211,6 +216,7 @@ function App() {
   async function send(textOverride?: string, startNewConversation = false) {
     const message = (textOverride ?? draft).trim();
     if (!message || !emisorId || sendingRef.current) return;
+    const isStartingNewConversation = forceNewConversation || startNewConversation;
     sendingRef.current = true;
     setDraft("");
     setSending(true);
@@ -242,7 +248,7 @@ function App() {
       // Storage may be unavailable; do not block sending the message.
     }
     try {
-      const result = await enviarMensaje(emisorId, message, interactionId, startNewConversation ? undefined : conversationId, forceNewConversation || startNewConversation);
+      const result = await enviarMensaje(emisorId, message, interactionId, startNewConversation ? undefined : conversationId, isStartingNewConversation);
       if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
       try {
         const raw = sessionStorage.getItem(storageKey);
@@ -252,6 +258,7 @@ function App() {
         // A stale storage entry is harmless; the backend remains idempotent.
       }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
+      if (isStartingNewConversation) skipNextConversationRestoreRef.current = true;
       setForceNewConversation(false);
       const parsed = result.resultado;
       const assistantText = mensajeModoBorrador(
