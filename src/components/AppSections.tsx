@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { configReady, supabase } from "../lib/supabase";
-import { numeroARS, textoSeguro } from "../lib/chat";
+import { etiquetaCampoFaltante, numeroARS, textoSeguro } from "../lib/chat";
 import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
 
 type AuthMode = "login" | "signup" | "reset";
@@ -247,17 +247,7 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
   const missing = Array.isArray(result.campos_faltantes)
     ? result.campos_faltantes
         .filter((value): value is string => typeof value === "string")
-        .map((value) => {
-          const labels: Record<string, string> = {
-            "receptor.razon_social": "Nombre o razón social del receptor",
-            "receptor.condicion_iva": "Condición frente al IVA del receptor",
-            "receptor.cuit": "CUIT del receptor",
-            "receptor.dni": "DNI del receptor",
-            "concepto": "Descripción concreta del servicio o bien",
-            "importes": "Importe total",
-          };
-          return labels[value] ?? value;
-        })
+        .map(etiquetaCampoFaltante)
     : [];
 
   return (
