@@ -1,0 +1,133 @@
+-- Integration test for the customer agenda ownership boundary.
+-- Runs against an isolated PostgreSQL service in CI; never touches production data.
+
+create schema auth;
+create role anon nologin;
+create role authenticated nologin;
+create or replace function auth.uid()
+returns uuid
+language sql
+stable
+as $$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$$;
+grant usage on schema auth to authenticated;
+grant execute on function auth.uid() to authenticated;
+grant usage on schema public to authenticated;
+
+create table public.emisores (
+  id uuid primary key,
+  owner_user_id uuid not null
+);
+alter table public.emisores enable row level security;
+create policy emisores_owner_select on public.emisores
+  for select to authenticated
+  using (owner_user_id = (select auth.uid()));
+insert into public.emisores (id, owner_user_id) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222');
+
+\ir ../migrations/20261218193000_agenda_clientes.sql
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+insert into public.clientes (emisor_id, nombre, cuit)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Cliente A', '20123456786');
+
+do $$
+begin
+  if not has_table_privilege(current_user, 'public.emisores', 'select') then
+    raise exception 'Authenticated role must have SELECT on emisores for owner checks';
+  end if;
+  if (select count(*) from public.clientes) <> 1 then
+    raise exception 'User A should see exactly their own client';
+  end if;
+  if exists (select 1 from public.clientes where emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then
+    raise exception 'User A can see another owner client';
+  end if;
+end;
+$$;
+
+do $$
+begin
+  begin
+    insert into public.clientes (emisor_id, nombre, cuit)
+    values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Duplicado', '20123456786');
+    raise exception 'Duplicate CUIT unexpectedly succeeded';
+  exception
+    when unique_violation then null;
+  end;
+end;
+$$;
+do $$
+begin
+  begin
+    insert into public.clientes (emisor_id, nombre)
+    values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Unauthorized');
+    raise exception 'Cross-owner INSERT unexpectedly succeeded';
+  exception
+    when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+do $$
+declare
+  affected integer := 0;
+begin
+  begin
+    update public.clientes
+       set emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+     where nombre = 'Cliente A';
+    get diagnostics affected = row_count;
+  exception
+    when insufficient_privilege then
+      -- PostgreSQL WITH CHECK rejects the attempted ownership transfer.
+      affected := 0;
+  end;
+  if affected <> 0 then
+    raise exception 'Cross-owner UPDATE unexpectedly changed a row';
+  end if;
+  if not exists (
+    select 1 from public.clientes
+    where nombre = 'Cliente A'
+      and emisor_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) then
+    raise exception 'User A client was modified by cross-owner UPDATE';
+  end if;
+end;
+$$;
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+do $$
+begin
+  if (select count(*) from public.clientes) <> 0 then
+    raise exception 'User B can see User A client';
+  end if;
+end;
+$$;
+insert into public.clientes (emisor_id, nombre, cuit)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cliente B', '27234567899');
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
+
+-- User A cannot delete a row owned by User B.
+delete from public.clientes
+where emisor_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
+do $$
+begin
+  if (select count(*) from public.clientes where nombre = 'Cliente B') <> 1 then
+    raise exception 'User A deleted User B client';
+  end if;
+end;
+$$;
+
+reset role;
