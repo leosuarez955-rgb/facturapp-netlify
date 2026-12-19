@@ -272,12 +272,12 @@ function App() {
       `Nombre o razón social: ${client.nombre}`,
       `CUIT: ${client.cuit || "pendiente"}`,
       `Condición frente al IVA: ${client.condicion_iva || "pendiente"}`,
-    ].join("\\n");
+    ].join("\n");
     clearPendingInteraction();
     setLines([]);
     setConversationId(undefined);
     setForceNewConversation(true);
-    setDraft(`Quiero preparar una factura para este cliente.\\n${details}\\nEl importe y la descripción los voy a indicar después. Usá estos datos como receptor y preguntame únicamente lo que falte.`);
+    setDraft(`Quiero preparar una factura para este cliente.\n${details}\nEl importe y la descripción los voy a indicar después. Usá estos datos como receptor y preguntame únicamente lo que falte.`);
     setActiveView("asistente");
   }
 
