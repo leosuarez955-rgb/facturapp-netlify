@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mensajeModoBorrador, numeroARS, textoSeguro } from "./chat";
+import { etiquetaCampoFaltante, mensajeModoBorrador, numeroARS, textoSeguro } from "./chat";
 import * as chatApi from "./chat";
 
 describe("normalización defensiva de datos del chat", () => {
@@ -18,6 +18,21 @@ describe("normalización defensiva de datos del chat", () => {
     expect(numeroARS(Number.NaN)).toBe("A confirmar");
   });
 });
+describe("etiquetas de datos faltantes", () => {
+  it("traduce claves conocidas a etiquetas claras", () => {
+    expect(etiquetaCampoFaltante("cuit")).toBe("CUIT");
+    expect(etiquetaCampoFaltante("condicion_iva")).toBe("Condición frente al IVA");
+    expect(etiquetaCampoFaltante("importe_total")).toBe("Importe total");
+    expect(etiquetaCampoFaltante("receptor.cuit")).toBe("CUIT del receptor");
+  });
+
+  it("hace legibles las claves desconocidas sin mostrarlas en formato técnico", () => {
+    expect(etiquetaCampoFaltante("fecha_servicio")).toBe("Fecha servicio");
+    expect(etiquetaCampoFaltante("receptor.codigo_postal")).toBe("Receptor · codigo postal");
+    expect(etiquetaCampoFaltante(" ")).toBe("Dato pendiente");
+  });
+});
+
 describe("alcance del prototipo", () => {
   it("no expone una acción cliente para confirmar o emitir comprobantes", () => {
     expect("confirmarFactura" in chatApi).toBe(false);
