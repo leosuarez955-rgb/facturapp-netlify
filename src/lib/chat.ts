@@ -218,6 +218,13 @@ export function textoSeguro(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
+export function mensajeModoBorrador(value: unknown, fallback = ""): string {
+  return textoSeguro(value, fallback).replace(
+    /\bpara poder emitir (?:una )?(factura|nota de crédito|nota de débito|comprobante)\b/gi,
+    "para poder preparar el borrador de $1"
+  );
+}
+
 export function numeroARS(value: unknown): string {
   const amount = typeof value === "number"
     ? value
