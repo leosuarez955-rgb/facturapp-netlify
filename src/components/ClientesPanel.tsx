@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert, UserCheck } from "lucide-react";
+import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Cliente = {
@@ -41,7 +41,7 @@ function validCuit(value: string): boolean {
   return digit === Number(cuit[10]);
 }
 
-export function ClientesPanel({ emisorId, onSelectClient }: { emisorId: string; onSelectClient: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void }) {
+export function ClientesPanel({ emisorId }: { emisorId: string }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -180,7 +180,7 @@ export function ClientesPanel({ emisorId, onSelectClient }: { emisorId: string; 
       ) : (
         <div className="clients-list">{filtered.map((client) => <article className="client-card" key={client.id}>
           <div className="client-card-main"><strong>{client.nombre}</strong><span>{client.cuit ? `CUIT ${client.cuit}` : "CUIT no informado"} · {client.condicion_iva || "Condición IVA pendiente"}</span>{(client.email || client.telefono) && <small>{[client.email, client.telefono].filter(Boolean).join(" · ")}</small>}{client.notas && <small>{client.notas}</small>}</div>
-          <div className="client-card-actions"><button type="button" className="text-btn" onClick={() => onSelectClient({ nombre: client.nombre, cuit: client.cuit, condicion_iva: client.condicion_iva })}><UserCheck size={15} /> Usar para facturar</button><button type="button" className="text-btn" onClick={() => startEdit(client)} aria-label={`Editar ${client.nombre}`}><Pencil size={15} /> Editar</button><button type="button" className="text-btn danger-btn" onClick={() => void remove(client)} aria-label={`Eliminar ${client.nombre}`}><Trash2 size={15} /> Eliminar</button></div>
+          <div className="client-card-actions"><button type="button" className="text-btn" onClick={() => startEdit(client)} aria-label={`Editar ${client.nombre}`}><Pencil size={15} /> Editar</button><button type="button" className="text-btn danger-btn" onClick={() => void remove(client)} aria-label={`Eliminar ${client.nombre}`}><Trash2 size={15} /> Eliminar</button></div>
         </article>)}</div>
       )}
     </div>
