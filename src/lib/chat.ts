@@ -218,6 +218,37 @@ export function textoSeguro(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
+const ETIQUETAS_CAMPOS_FALTANTES: Record<string, string> = {
+  "receptor.razon_social": "Nombre o razón social del receptor",
+  "receptor.condicion_iva": "Condición frente al IVA del receptor",
+  "receptor.cuit": "CUIT del receptor",
+  "receptor.dni": "DNI del receptor",
+  "razon_social": "Nombre o razón social",
+  "condicion_iva": "Condición frente al IVA",
+  "cuit": "CUIT",
+  "dni": "DNI",
+  "concepto": "Descripción concreta del servicio o bien",
+  "importes": "Importe total",
+  "importe_total": "Importe total",
+  "importe_neto": "Importe neto",
+  "importe_iva": "Importe de IVA",
+  "tipo_comprobante": "Tipo de comprobante",
+  "tipo_operacion": "Tipo de operación",
+};
+
+export function etiquetaCampoFaltante(value: string): string {
+  const normalized = value.trim();
+  if (!normalized) return "Dato pendiente";
+  const known = ETIQUETAS_CAMPOS_FALTANTES[normalized];
+  if (known) return known;
+
+  const readable = normalized
+    .split(".")
+    .map((part) => part.replace(/_/g, " "))
+    .join(" · ");
+  return readable.charAt(0).toLocaleUpperCase("es-AR") + readable.slice(1);
+}
+
 export function mensajeModoBorrador(value: unknown, fallback = ""): string {
   return textoSeguro(value, fallback).replace(
     /\bpara poder emitir (?:una )?(factura|nota de crédito|nota de débito|comprobante)\b/gi,
