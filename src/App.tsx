@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
@@ -264,6 +265,20 @@ function App() {
     } finally {
       setSending(false);
     }
+  }
+
+  function useClientForInvoice(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    const details = [
+      `Nombre o razón social: ${client.nombre}`,
+      `CUIT: ${client.cuit || "pendiente"}`,
+      `Condición frente al IVA: ${client.condicion_iva || "pendiente"}`,
+    ].join("\\n");
+    clearPendingInteraction();
+    setLines([]);
+    setConversationId(undefined);
+    setForceNewConversation(true);
+    setDraft(`Quiero preparar una factura para este cliente.\\n${details}\\nEl importe y la descripción los voy a indicar después. Usá estos datos como receptor y preguntame únicamente lo que falte.`);
+    setActiveView("asistente");
   }
 
   async function deleteSavedDraft(id: string) {
@@ -603,7 +618,7 @@ function App() {
                 <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel emisorId={emisorId} onSelectClient={useClientForInvoice} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
