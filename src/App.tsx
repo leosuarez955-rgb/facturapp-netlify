@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, mensajeModoBorrador, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
@@ -68,7 +68,9 @@ function App() {
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftsReload, setDraftsReload] = useState(0);
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
+  const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const skipNextConversationRestoreRef = useRef(false);
 
   function clearPendingInteraction(forEmisorId = emisorId) {
     pendingInteractionRef.current = null;
@@ -133,6 +135,10 @@ function App() {
 
   useEffect(() => {
     if (!session || !emisorId || forceNewConversation) return;
+    if (skipNextConversationRestoreRef.current) {
+      skipNextConversationRestoreRef.current = false;
+      return;
+    }
     let active = true;
     obtenerUltimaConversacion(emisorId)
       .then((conversation) => {
@@ -207,9 +213,11 @@ function App() {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
   }, [lines, sending]);
 
-  async function send(textOverride?: string) {
+  async function send(textOverride?: string, startNewConversation = false) {
     const message = (textOverride ?? draft).trim();
-    if (!message || !emisorId || sending) return;
+    if (!message || !emisorId || sendingRef.current) return;
+    const isStartingNewConversation = forceNewConversation || startNewConversation;
+    sendingRef.current = true;
     setDraft("");
     setSending(true);
     setScreenError("");
@@ -217,7 +225,7 @@ function App() {
     setLines((prev) => [...prev, userLine]);
     // Do not store the message or other personal data in browser storage.
     // The fingerprint lets the same uncertain request reuse its UUID after reload.
-    const requestKey = JSON.stringify([emisorId, forceNewConversation, message]);
+    const requestKey = JSON.stringify([emisorId, forceNewConversation || startNewConversation, message]);
     const fingerprint = await hashInteractionRequest(requestKey);
     const storageKey = `facturapp:pending-interaction:${emisorId}`;
     let storedInteractionId: string | null = null;
@@ -240,7 +248,7 @@ function App() {
       // Storage may be unavailable; do not block sending the message.
     }
     try {
-      const result = await enviarMensaje(emisorId, message, interactionId, conversationId, forceNewConversation);
+      const result = await enviarMensaje(emisorId, message, interactionId, startNewConversation ? undefined : conversationId, isStartingNewConversation);
       if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
       try {
         const raw = sessionStorage.getItem(storageKey);
@@ -250,9 +258,10 @@ function App() {
         // A stale storage entry is harmless; the backend remains idempotent.
       }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
+      if (isStartingNewConversation) skipNextConversationRestoreRef.current = true;
       setForceNewConversation(false);
       const parsed = result.resultado;
-      const assistantText = textoSeguro(
+      const assistantText = mensajeModoBorrador(
         parsed?.mensaje_para_usuario,
         "Recibí la respuesta, pero no contiene un mensaje legible."
       );
@@ -262,8 +271,32 @@ function App() {
       setDraft(message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
+  }
+
+  function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    if (sendingRef.current) {
+      setScreenError("Esperá a que termine la respuesta actual antes de iniciar una factura desde la agenda.");
+      return;
+    }
+    const details = [
+      `Nombre o razón social: ${client.nombre}`,
+      `CUIT: ${client.cuit || "pendiente de informar"}`,
+      `Condición frente al IVA: ${client.condicion_iva || "pendiente de informar"}`,
+    ].join("\n");
+    const message = [
+      "Quiero preparar una factura para este cliente de mi agenda. Usá estos datos como datos del receptor y no inventes los que falten:",
+      details,
+      "No inventes ni completes los campos pendientes. Pedime en un solo mensaje todos los datos que falten para poder preparar el borrador: CUIT válido cuando corresponda, condición frente al IVA, descripción concreta del bien o servicio e importe total. Conservá el nombre y cualquier otro dato que sí esté informado. No digas que vas a emitir o enviar el comprobante.",
+    ].join("\n\n");
+    clearPendingInteraction();
+    setLines([]);
+    setConversationId(undefined);
+    setForceNewConversation(true);
+    setActiveView("asistente");
+    void send(message, true);
   }
 
   async function deleteSavedDraft(id: string) {
@@ -603,7 +636,7 @@ function App() {
                 <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
