@@ -716,8 +716,8 @@ Deno.serve(async (req: Request) => {
     const contextForRecipient = norm(history + " " + message);
     const receptorPersonaJuridica = esPersonaJuridica(history + " " + message, result.receptor?.razon_social);
     const condicionPendienteExplicita = condicionFiscalPendienteExplicita(message);
-    const condicionConocidaExplicita = condicionFiscalConocidaExplicita(message);
-    if (result.receptor && receptorPersonaJuridica && condicionPendienteExplicita && !condicionConocidaExplicita) {
+    const condicionConocidaExplicita = condicionFiscalConocidaExplicita(history + " " + message);
+    if (result.receptor && receptorPersonaJuridica && (condicionPendienteExplicita || !condicionConocidaExplicita)) {
       result.receptor.condicion_iva = null;
       result.campos_faltantes = [...new Set([...result.campos_faltantes, "receptor.condicion_iva"])];
     }
