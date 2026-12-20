@@ -153,15 +153,15 @@ function esPersonaJuridica(contexto: string, razonSocial: unknown): boolean {
   const contextoNormalizado = norm(contexto);
   const nombreNormalizado = norm(razonSocial);
   return /persona juridica|sociedad de responsabilidad limitada/.test(contextoNormalizado) ||
-    /\\b(srl|s\\.r\\.l\\.|sa|s\\.a\\.|sas|s\\.a\\.s\\.|sca|s\\.c\\.a\\.)\\b/.test(nombreNormalizado);
+    /\b(srl|s\.r\.l\.|sa|s\.a\.|sas|s\.a\.s\.|sca|s\.c\.a\.)\b/.test(nombreNormalizado);
 }
 
 function condicionFiscalPendienteExplicita(mensaje: string): boolean {
-  return /condicion(?: frente al iva| fiscal)?\\s*[:\\-]\\s*(?:no informad[oa]|pendiente(?: de informar)?|sin informar|desconocid[oa])/i.test(mensaje);
+  return /condicion(?: frente al iva| fiscal)?\s*[:\-]\s*(?:no informad[oa]|pendiente(?: de informar)?|sin informar|desconocid[oa])/i.test(mensaje);
 }
 
 function condicionFiscalConocidaExplicita(mensaje: string): boolean {
-  return /\\b(responsable inscripto|monotributista|consumidor final|exento|no alcanzado)\\b/i.test(mensaje);
+  return /\b(responsable inscripto|monotributista|consumidor final|exento|no alcanzado)\b/i.test(mensaje);
 }
 
 function draftProblems(x: any, emisor: any): string[] {
@@ -721,7 +721,7 @@ Deno.serve(async (req: Request) => {
       result.receptor.condicion_iva = null;
       result.campos_faltantes = [...new Set([...result.campos_faltantes, "receptor.condicion_iva"])];
     }
-    if (result.receptor && !receptorPersonaJuridica && /consumidor\\s+final/.test(contextForRecipient) && !result.receptor.condicion_iva) {
+    if (result.receptor && !receptorPersonaJuridica && /consumidor\s+final/.test(contextForRecipient) && !result.receptor.condicion_iva) {
       result.receptor.condicion_iva = "Consumidor final";
     }
     const nameMatch = (history + " " + message).match(/\bseñor(?:a)?\s+([A-ZÁÉÍÓÚÑ][\p{L}'’-]+(?:\s+[A-ZÁÉÍÓÚÑ][\p{L}'’-]+){1,3})/iu);
