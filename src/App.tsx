@@ -68,6 +68,7 @@ function App() {
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
+  const deletingDraftRef = useRef(false);
   const [draftsReload, setDraftsReload] = useState(0);
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const sendingRef = useRef(false);
@@ -303,7 +304,8 @@ function App() {
   }
 
   async function deleteSavedDraft(id: string) {
-    if (!emisorId || deletingDraftId || openingDraftId) return;
+    if (!emisorId || deletingDraftRef.current || deletingDraftId || openingDraftId) return;
+    deletingDraftRef.current = true;
     setDeletingDraftId(id);
     setBorradoresError("");
     try {
@@ -319,6 +321,7 @@ function App() {
     } catch (error) {
       setBorradoresError(getError(error));
     } finally {
+      deletingDraftRef.current = false;
       setDeletingDraftId(null);
     }
   }
