@@ -165,7 +165,7 @@ function condicionFiscalConocidaExplicita(mensaje: string): boolean {
 }
 
 function draftProblems(x: any, emisor: any): string[] {
-  if (x.accion !== "emitir_factura") return [];
+  if (!["emitir_factura", "info_faltante"].includes(x.accion)) return [];
   const p: string[] = [];
   if (!x.tipo_operacion) p.push("tipo de operación");
   if (!x.tipo_comprobante) p.push("tipo de comprobante");
@@ -746,6 +746,24 @@ Deno.serve(async (req: Request) => {
       return true;
     });
 
+    // En comprobantes C de emisores monotributistas/exentos no se discrimina IVA.
+    // El total informado es el total del comprobante; no se debe pedir una base neta separada.
+    const condicionEmisor = norm(emisor.condicion_iva);
+    if (
+      result.tipo_operacion === "factura" &&
+      result.tipo_comprobante === "C" &&
+      (condicionEmisor.includes("monotribut") || condicionEmisor.includes("exent")) &&
+      typeof result.importe_total === "number" &&
+      result.importe_total > 0 &&
+      result.importe_neto === null &&
+      result.importe_iva === null &&
+      result.alicuota_iva === null
+    ) {
+      result.importe_neto = result.importe_total;
+      result.importe_iva = 0;
+      result.alicuota_iva = 0;
+    }
+
     const problems = draftProblems(result, emisor);
     if (problems.length) {
       result = {
@@ -756,7 +774,11 @@ Deno.serve(async (req: Request) => {
         campos_faltantes: [...new Set([...result.campos_faltantes, ...problems])].slice(0, 30),
         mensaje_para_usuario: ("Todavía no puedo preparar el comprobante: " + problems.join("; ") + ".").slice(0, 1900),
       };
-    } else if (result.accion === "emitir_factura") {
+    } else if (["emitir_factura", "info_faltante"].includes(result.accion) && result.tipo_operacion === "factura") {
+      // El estado del modelo no prevalece sobre las validaciones deterministas.
+      // Si los datos requeridos están presentes y son válidos, habilitamos la vista previa.
+      result.accion = "emitir_factura";
+      result.campos_faltantes = [];
       result.requiere_confirmacion = false;
       result.resumen_confirmacion = buildResumenBorrador(result, emisor.punto_venta);
       result.mensaje_para_usuario = `Preparé el borrador para que revises los datos. Esta versión de Facturapp no lo envía a ARCA ni solicita CAE.\n\n${result.resumen_confirmacion}`;
