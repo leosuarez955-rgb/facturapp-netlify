@@ -16,10 +16,11 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, mensajeModoBorrador, numeroARS, textoSeguro } from "./lib/chat";
+import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
+import { mensajeEstadoBorrador } from "./lib/draftStatus";
 
 type ChatLine = {
   id: string;
@@ -261,8 +262,9 @@ function App() {
       if (isStartingNewConversation) skipNextConversationRestoreRef.current = true;
       setForceNewConversation(false);
       const parsed = result.resultado;
-      const assistantText = mensajeModoBorrador(
+      const assistantText = mensajeEstadoBorrador(
         parsed?.mensaje_para_usuario,
+        parsed,
         "Recibí la respuesta, pero no contiene un mensaje legible."
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
