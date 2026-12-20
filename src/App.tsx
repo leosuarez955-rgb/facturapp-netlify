@@ -67,6 +67,7 @@ function App() {
   const [borradoresError, setBorradoresError] = useState("");
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
   const [draftsReload, setDraftsReload] = useState(0);
   const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const sendingRef = useRef(false);
@@ -303,13 +304,12 @@ function App() {
 
   async function deleteSavedDraft(id: string) {
     if (!emisorId || deletingDraftId || openingDraftId) return;
-    const confirmed = window.confirm("¿Eliminar este borrador? Esta acción no se puede deshacer. La conversación se conservará, pero el borrador dejará de estar disponible.");
-    if (!confirmed) return;
     setDeletingDraftId(id);
     setBorradoresError("");
     try {
       await eliminarBorrador(emisorId, id);
       setBorradores((current) => current.filter((item) => item.id !== id));
+      setDraftPendingDeletion((current) => current?.id === id ? null : current);
       setLines((current) => current.map((line) =>
         line.response?.conversacion_id === id
           ? { ...line, text: "Eliminaste este borrador. La conversación se conservó.", response: undefined }
@@ -696,7 +696,7 @@ function App() {
                           <button type="button" className="text-btn" onClick={() => void openSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null}>
                             {openingDraftId === item.id ? "Abriendo…" : "Abrir borrador"}
                           </button>
-                          <button type="button" className="text-btn danger-btn" onClick={() => void deleteSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null} aria-label="Eliminar borrador">
+                          <button type="button" className="text-btn danger-btn" onClick={() => setDraftPendingDeletion(item)} disabled={openingDraftId !== null || deletingDraftId !== null} aria-label="Solicitar eliminación del borrador">
                             <Trash2 size={14} /> {deletingDraftId === item.id ? "Eliminando…" : "Eliminar"}
                           </button>
                         </div>
@@ -707,6 +707,27 @@ function App() {
               </div>
             )}
           </section>
+        )}
+        {draftPendingDeletion && (
+          <div className="confirmation-backdrop" role="presentation">
+            <section className="confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-draft-title" aria-describedby="delete-draft-description">
+              <div className="confirmation-icon"><Trash2 size={21} /></div>
+              <h2 id="delete-draft-title">¿Eliminar este borrador?</h2>
+              <p id="delete-draft-description">Vas a eliminar la preparación guardada. Esta acción no se puede deshacer; la conversación se conservará.</p>
+              <div className="confirmation-summary">
+                <strong>{draftPendingDeletion.pending_factura.tipo_operacion === "nota_credito" ? "Nota de crédito" : draftPendingDeletion.pending_factura.tipo_operacion === "nota_debito" ? "Nota de débito" : "Factura"} {draftPendingDeletion.pending_factura.tipo_comprobante || ""}</strong>
+                <span>{textoSeguro(draftPendingDeletion.pending_factura.receptor?.razon_social, "Receptor sin identificar")}</span>
+                <strong className="mono">{numeroARS(draftPendingDeletion.pending_factura.importe_total)}</strong>
+                <small>{draftPendingDeletion.created_at ? new Date(draftPendingDeletion.created_at).toLocaleString("es-AR") : "Fecha no informada"}</small>
+              </div>
+              <div className="confirmation-actions">
+                <button type="button" className="outline-btn" onClick={() => setDraftPendingDeletion(null)} disabled={deletingDraftId !== null}>Cancelar</button>
+                <button type="button" className="primary-btn confirmation-delete" onClick={() => void deleteSavedDraft(draftPendingDeletion.id)} disabled={deletingDraftId !== null}>
+                  <Trash2 size={15} /> {deletingDraftId === draftPendingDeletion.id ? "Eliminando…" : "Sí, eliminar borrador"}
+                </button>
+              </div>
+            </section>
+          </div>
         )}
       </main>
     </div>
