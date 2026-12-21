@@ -1,10 +1,10 @@
 export function esPersonaJuridica(contexto: string, razonSocial: unknown): boolean {
   const normalize = (value: unknown) => String(value ?? "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("es-AR")
-    .replace(/\\./g, "")
-    .replace(/\\s+/g, " ")
+    .replace(/\./g, "")
+    .replace(/\s+/g, " ")
     .trim();
 
   const contextoNormalizado = normalize(contexto);
@@ -15,5 +15,5 @@ export function esPersonaJuridica(contexto: string, razonSocial: unknown): boole
   }
 
   // Normaliza S.A., S.R.L., S.A.S. y S.C.A. a SA, SRL, SAS y SCA.
-  return /(?:^|\\s)(?:srl|sas|sca|sa)$/.test(nombreNormalizado);
+  return /(?:^|\s)(?:srl|sas|sca|sa)$/.test(nombreNormalizado);
 }
