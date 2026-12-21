@@ -524,6 +524,7 @@ Deno.serve(async (req: Request) => {
 
     let conv: any;
     let claim: any;
+    let payloadHash: string;
     const leaseToken = crypto.randomUUID();
 
     if (conversationId) {
@@ -537,7 +538,7 @@ Deno.serve(async (req: Request) => {
       if (error || !data) return response({ error: "La conversación no existe o no pertenece al emisor." }, 404, origin);
       conv = data;
 
-      const payloadHash = await sha256Hex(JSON.stringify({
+      payloadHash = await sha256Hex(JSON.stringify({
         user_id: auth.user.id,
         emisor_id: emisorId,
         conversacion_id: conv.id,
@@ -568,7 +569,7 @@ Deno.serve(async (req: Request) => {
       // The interaction UUID deterministically identifies the candidate conversation.
       // Concurrent first deliveries of the same interaction therefore hash identically.
       const expectedConversationId = p?.nueva_conversacion === true ? interactionId : (existing?.id ?? interactionId);
-      const payloadHash = await sha256Hex(JSON.stringify({
+      payloadHash = await sha256Hex(JSON.stringify({
         user_id: auth.user.id,
         emisor_id: emisorId,
         conversacion_id: expectedConversationId,
