@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { esPersonaJuridica } from "./recipientRules.ts";
+import { esPersonaJuridica, normalizarTipoComprobanteFactura } from "./recipientRules.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -758,16 +758,13 @@ Deno.serve(async (req: Request) => {
       result.alicuota_iva = 0;
     }
 
-    // El tipo C se determina por la condición fiscal del emisor; no se pide al usuario.
-    // Monotributistas y sujetos exentos no deben depender de una inferencia del modelo.
-    const condicionEmisorParaTipo = norm(emisor.condicion_iva);
-    if (
-      result.tipo_operacion === "factura" &&
-      !result.tipo_comprobante &&
-      (condicionEmisorParaTipo.includes("monotribut") || condicionEmisorParaTipo.includes("exent"))
-    ) {
-      result.tipo_comprobante = "C";
-    }
+    // La condición fiscal del emisor prevalece sobre el tipo sugerido por el modelo.
+    // Para facturas de monotributistas y exentos, siempre corresponde tipo C.
+    result.tipo_comprobante = normalizarTipoComprobanteFactura(
+      emisor.condicion_iva,
+      result.tipo_operacion,
+      result.tipo_comprobante,
+    );
 
     const problems = draftProblems(result, emisor);
     if (problems.length) {
