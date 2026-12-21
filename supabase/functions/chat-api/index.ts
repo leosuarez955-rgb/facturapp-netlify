@@ -304,7 +304,7 @@ Deno.serve(async (req: Request) => {
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
     });
-    if (origin && ALLOWED_ORIGINS.has(origin)) h.set("Access-Control-Allow-Origin", origin);
+    if (origin && originAllowed(origin)) h.set("Access-Control-Allow-Origin", origin);
     return new Response(null, { status: 204, headers: h });
   }
   if (!originAllowed(origin)) return response({ error: "Origen no permitido." }, 403, origin);
