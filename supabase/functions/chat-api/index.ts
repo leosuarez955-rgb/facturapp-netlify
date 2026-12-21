@@ -1,16 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { esPersonaJuridica, normalizarTipoComprobanteFactura, normalizarCuit, validarCuitModulo11 } from "./recipientRules.ts";
+import { originAllowed } from "./originPolicy.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const ALLOWED_ORIGINS = new Set([
-  "https://factur4pp.netlify.app",
-  "https://deploy-preview-2--factur4pp.netlify.app",
-  "https://deploy-preview-3--factur4pp.netlify.app",
-  "https://deploy-preview-4--factur4pp.netlify.app",
-]);
+
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
 const PRIMARY_TIMEOUT_MS = 20000;
@@ -93,11 +89,7 @@ function response(body: unknown, status: number, origin = ""): Response {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-const NETLIFY_PREVIEW_ORIGIN = /^https:\/\/deploy-preview-\d+--factur4pp\.netlify\.app$/;
 
-function originAllowed(origin: string): boolean {
-  return !origin || ALLOWED_ORIGINS.has(origin) || NETLIFY_PREVIEW_ORIGIN.test(origin);
-}
 
 function nullableString(v: unknown, max = 500): boolean {
   return v === null || (typeof v === "string" && v.length <= max);
