@@ -70,18 +70,19 @@ function App() {
   const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
   const deletingDraftRef = useRef(false);
   const [draftsReload, setDraftsReload] = useState(0);
-  const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
+  const pendingInteractionRef = useRef<Map<string, string>>(new Map());
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const skipNextConversationRestoreRef = useRef(false);
 
   function clearPendingInteraction(forEmisorId = emisorId) {
-    pendingInteractionRef.current = null;
+    pendingInteractionRef.current.clear();
     if (!forEmisorId) return;
     try {
+      sessionStorage.removeItem(`facturapp:pending-interactions:${forEmisorId}`);
       sessionStorage.removeItem(`facturapp:pending-interaction:${forEmisorId}`);
     } catch {
-      // Storage may be unavailable; clearing the in-memory key is still useful.
+      // Storage may be unavailable; clearing the in-memory keys is still useful.
     }
   }
 
@@ -224,41 +225,68 @@ function App() {
     setDraft("");
     setSending(true);
     setScreenError("");
-    const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
-    setLines((prev) => [...prev, userLine]);
-    // Do not store the message or other personal data in browser storage.
-    // The fingerprint lets the same uncertain request reuse its UUID after reload.
-    const requestKey = JSON.stringify([emisorId, forceNewConversation || startNewConversation, message]);
+    const userLine: ChatLine = { id: crypto.randomUUID(), role: "us    // Store only request fingerprints and UUIDs, never message text or personal data.
+    // The key deliberately excludes the new-conversation flag so retries survive reloads.
+    const requestKey = JSON.stringify([emisorId, message]);
     const fingerprint = await hashInteractionRequest(requestKey);
-    const storageKey = `facturapp:pending-interaction:${emisorId}`;
-    let storedInteractionId: string | null = null;
+    const storageKey = `facturapp:pending-interactions:${emisorId}`;
+    let storedInteractions: Record<string, string> = {};
     try {
-      const raw = fingerprint ? sessionStorage.getItem(storageKey) : null;
-      const stored = raw ? JSON.parse(raw) as { fingerprint?: unknown; id?: unknown } : null;
-      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
-        storedInteractionId = stored.id;
+      const raw = sessionStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) as Record<string, unknown> : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        storedInteractions = Object.fromEntries(
+          Object.entries(parsed).filter(([key, value]) =>
+            /^[0-9a-f]{64}$/.test(key) &&
+            typeof value === "string" &&
+            INTERACTION_UUID_RE.test(value)
+          )
+        );
       }
     } catch {
       // Storage may be unavailable; in-memory idempotency still applies.
     }
-    const interactionId = pendingInteractionRef.current?.requestKey === requestKey
-      ? pendingInteractionRef.current.id
-      : storedInteractionId ?? crypto.randomUUID();
-    pendingInteractionRef.current = { requestKey, id: interactionId };
-    try {
-      if (fingerprint) sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id: interactionId }));
-    } catch {
-      // Storage may be unavailable; do not block sending the message.
+    const interactionId = pendingInteractionRef.current.get(requestKey)
+      ?? (fingerprint ? storedInteractions[fingerprint] : undefined)
+      ?? crypto.randomUUID();
+    pendingInteractionRef.current.set(requestKey, interactionId);
+    while (pendingInteractionRef.current.size > 10) {
+      const oldestKey = pendingInteractionRef.current.keys().next().value;
+      if (oldestKey === undefined) break;
+      pendingInteractionRef.current.delete(oldestKey);
+    }
+    if (fingerprint) {
+      storedInteractions[fingerprint] = interactionId;
+      const entries = Object.entries(storedInteractions);
+      if (entries.length > 10) {
+        storedInteractions = Object.fromEntries(entries.slice(-10));
+      }
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(storedInteractions));
+      } catch {
+        // Storage may be unavailable; do not block sending the message.
+      }
+    }
+torage may be unavailable; do not block sending the message.
     }
     try {
       const result = await enviarMensaje(emisorId, message, interactionId, startNewConversation ? undefined : conversationId, isStartingNewConversation);
-      if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
-      try {
-        const raw = sessionStorage.getItem(storageKey);
-        const stored = raw ? JSON.parse(raw) as { id?: unknown } : null;
-        if (stored?.id === interactionId) sessionStorage.removeItem(storageKey);
-      } catch {
-        // A stale storage entry is harmless; the backend remains idempotent.
+      pendingInteractionRef.current.delete(requestKey);
+      if (fingerprint) {
+        try {
+          const raw = sessionStorage.getItem(storageKey);
+          const stored = raw ? JSON.parse(raw) as Record<string, unknown> : null;
+          if (stored && stored[fingerprint] === interactionId) {
+            delete stored[fingerprint];
+            if (Object.keys(stored).length) {
+              sessionStorage.setItem(storageKey, JSON.stringify(stored));
+            } else {
+              sessionStorage.removeItem(storageKey);
+            }
+          }
+        } catch {
+          // A stale storage entry is harmless; the backend remains idempotent.
+        }
       }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
       if (isStartingNewConversation) skipNextConversationRestoreRef.current = true;
