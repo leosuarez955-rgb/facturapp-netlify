@@ -104,3 +104,5 @@ jobs:
           deno check --node-modules-dir=auto supabase/functions/emitir-factura/index.ts
           deno check --node-modules-dir=auto supabase/functions/verificar-pendientes/index.ts
           deno check --node-modules-dir=auto supabase/functions/wsaa-token/index.ts
+          deno check --node-modules-dir=auto supabase/functions/whatsapp-webhook/index.ts
+          deno check --node-modules-dir=auto supabase/functions/consultar-comprobante-debug/index.ts
