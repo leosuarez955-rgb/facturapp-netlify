@@ -74,6 +74,21 @@ declare
   v_hash constant text := repeat('a', 64);
   v_response jsonb := '{"ok":true,"resultado":{"mensaje_para_usuario":"Borrador guardado"}}'::jsonb;
 begin
+  -- NULL payload hashes must be rejected explicitly, not by a later NOT NULL constraint.
+  begin
+    perform public.claim_chat_interaction(
+      '22222222-2222-4222-8222-222222222222',
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-0000-4000-8000-000000000099',
+      null::text,
+      v_token
+    );
+    raise exception 'null claim hash unexpectedly accepted';
+  exception when others then
+    if sqlerrm = 'null claim hash unexpectedly accepted' then raise; end if;
+    if sqlerrm <> 'invalid interaction credentials' then raise; end if;
+  end;
+
   -- First request claims its key.
   v_result := public.claim_chat_interaction(
     '22222222-2222-4222-8222-222222222222',
