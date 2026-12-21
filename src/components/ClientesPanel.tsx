@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { normalizarCuit, validarCuit } from "../lib/cuit";
 
 type Cliente = {
   id: string;
@@ -26,20 +27,6 @@ type FormState = {
 };
 
 const emptyForm: FormState = { nombre: "", cuit: "", condicion_iva: "", email: "", telefono: "", notas: "" };
-
-function normalizeCuit(value: string): string {
-  return value.replace(/\D/g, "");
-}
-
-function validCuit(value: string): boolean {
-  const cuit = normalizeCuit(value);
-  if (!/^\d{11}$/.test(cuit)) return false;
-  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  const sum = weights.reduce((total, weight, index) => total + Number(cuit[index]) * weight, 0);
-  const remainder = 11 - (sum % 11);
-  const digit = remainder === 11 ? 0 : remainder === 10 ? 9 : remainder;
-  return digit === Number(cuit[10]);
-}
 
 export function ClientesPanel({ emisorId }: { emisorId: string }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
@@ -111,9 +98,9 @@ export function ClientesPanel({ emisorId }: { emisorId: string }) {
     setError("");
     setNotice("");
     const nombre = form.nombre.trim();
-    const cuit = normalizeCuit(form.cuit);
+    const cuit = normalizarCuit(form.cuit);
     if (!nombre) { setError("Ingresá el nombre o razón social del cliente."); return; }
-    if (cuit && !validCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
+    if (cuit && !validarCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
     setSaving(true);
     const payload = {
       emisor_id: emisorId,
