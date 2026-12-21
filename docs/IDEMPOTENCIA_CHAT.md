@@ -13,6 +13,8 @@ Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble cl
 - El intento pendiente se guarda en `sessionStorage`, con usuario, emisor, UUID, texto original, conversación y bandera de nueva conversación. Esto permite reintentar tras recargar; el texto puede contener datos fiscales, por lo que se elimina al completar, ante un rechazo HTTP definitivo, al cerrar sesión o al descartar el intento. Si el almacenamiento no está disponible, el reintento solo se conserva en memoria.
 - La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario autenticado, emisor, conversación resuelta, valor original de `conversacion_id` (incluida su ausencia), mensaje y bandera `nueva_conversacion`. Un UUID con cualquiera de esos datos distintos produce conflicto.
 - Antes de llamar al modelo, solicita una reserva transaccional en `claim_chat_interaction`.
+- Cuando el cliente aún no tiene una conversación asignada, `resolve_web_conversation_and_claim` serializa por emisor la selección/creación/cierre y la primera reserva en una única transacción. Si falla la reserva o la inserción, también se revierte el cierre anterior.
+- La sustitución de conversación se bloquea si hay un turno todavía procesándose o un borrador pendiente. Los leases vencidos se liberan antes de evaluar el bloqueo; un trabajador vencido no puede completar porque `complete_chat_interaction` valida el lease.
 - La clave es globalmente única. Si el primer intento creó una conversación pero la respuesta se perdió, la función encuentra la interacción y vuelve a esa conversación.
 - Una interacción completada devuelve la respuesta previamente guardada, sin volver a llamar al modelo ni insertar mensajes, incluso si la conversación fue cerrada después de completarse. Las interacciones aún no completadas requieren que la conversación siga abierta.
 - Una interacción activa devuelve estado de procesamiento. Una conversación no procesa dos mensajes distintos simultáneamente.
@@ -35,6 +37,9 @@ La idempotencia de turnos de chat está activa; esto no habilita ni implementa i
 - Repetir la misma clave y payload luego de una respuesta exitosa: debe devolver la misma respuesta y no insertar nuevos mensajes.
 - Repetir la misma clave con payload distinto: debe responder conflicto.
 - Dos solicitudes simultáneas con la misma clave: una procesa; la otra recibe estado en curso.
+- Dos primeras solicitudes simultáneas sin conversación: ambas resuelven la misma conversación candidata y solo una reclama; la otra recibe estado en curso.
+- Fallo al crear la conversación de reemplazo: la conversación anterior debe permanecer abierta.
+- Intentar iniciar una conversación nueva con un borrador pendiente o un turno activo: no debe cerrar la conversación anterior.
 - Dos claves distintas simultáneas en la misma conversación: la segunda espera/reintenta; no procesa en paralelo.
 - Perder la respuesta HTTP después del commit y reintentar: debe devolver el resultado persistido.
 - Matar el proceso después de reclamar y antes de completar: tras vencer el lease, otra solicitud puede reclamar.
