@@ -4,7 +4,7 @@
 
 Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble clic, reintento por timeout o pérdida de la respuesta HTTP. No es una autorización de emisión: el chat sigue preparando borradores y la emisión ante ARCA continúa deshabilitada.
 
-## Implementación preparada en esta rama
+## Implementación desplegada y verificada
 
 - El navegador genera un UUID por envío y lo conserva en memoria y en `sessionStorage` mientras la respuesta sea incierta. En `sessionStorage` guarda solo el UUID y una huella SHA-256 del contexto (emisor, indicador de conversación nueva y mensaje); no guarda el texto ni datos fiscales. Si el usuario reenvía el mismo texto en la misma pestaña, incluso después de recargar, reutiliza esa clave.
 - La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario, emisor, conversación y mensaje.
@@ -18,13 +18,13 @@ Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble cl
 
 ## Orden obligatorio de despliegue
 
-1. Revisar y probar la migración en una rama de desarrollo desechable de Supabase.
-2. Verificar grants, RLS, restricciones, concurrencia y recuperación de leases.
-3. Desplegar `chat-api` solo después de que la migración esté aplicada en ese mismo entorno.
-4. Publicar frontend y ejecutar pruebas manuales con cuenta y emisor de prueba.
-5. Recién después evaluar el paso a producción con autorización explícita.
+1. La migración `20261218170637_chat_interactions_idempotency.sql` ya figura aplicada en Supabase.
+2. La tabla `chat_interactions` y las tres RPC están presentes; se verificaron columnas, índices, funciones y permisos en modo solo lectura.
+3. `chat-api` versión 43 está ACTIVE y contiene llamadas a `claim_chat_interaction`, `complete_chat_interaction` y `release_chat_interaction`.
+4. La CI prueba replay, conflictos, concurrencia y recuperación en PostgreSQL efímero.
+5. Cualquier cambio futuro de esta integración debe probarse primero en un entorno aislado y desplegarse solo después de verificar su migración correspondiente.
 
-No desplegar la Edge Function antes de la migración: el código requiere `chat_interactions` y sus tres RPC nuevas. No ejecutar esta migración en producción desde este PR.
+La idempotencia de turnos de chat está activa; esto no habilita ni implementa idempotencia de emisión ante ARCA.
 
 ## Pruebas obligatorias
 
@@ -53,17 +53,16 @@ No desplegar la Edge Function antes de la migración: el código requiere `chat_
 
 El pipeline también ejecuta pruebas Vitest, build TypeScript/Vite, chequeo de tipos de Edge Functions y verificación de que no haya claves privadas en el frontend. La suite PostgreSQL usa fixtures con los tipos y columnas reales relevantes de Supabase en un servicio descartable; no toca el proyecto Supabase real.
 
-## Compatibilidad revisada contra Supabase (solo lectura)
+## Estado verificado en Supabase (solo lectura, 21/12/2026)
 
-En la revisión del proyecto remoto se confirmó:
-- Las tablas `emisores`, `conversaciones` y `mensajes` existen y sus columnas usadas por los RPC coinciden con la migración.
-- `mensajes.id` es UUID con `gen_random_uuid()`; el fixture de CI se ajustó para reflejarlo (antes era un bigint artificial).
-- `conversaciones` exige `telefono`; el fixture ahora lo incluye.
-- La función actual `guardar_turno_chat` inserta `role` y `content` en `mensajes`, igual que `complete_chat_interaction`.
-- Las políticas RLS existentes permiten lectura de conversaciones/mensajes solo al titular del emisor; la nueva tabla permanece sin políticas de cliente y se reserva al backend.
-- La migración `20261218090000_chat_interactions_idempotency` todavía no figura en el historial remoto y `chat_interactions` no existe allí.
+- El historial remoto registra `20261218170637 chat_interactions_idempotency` y `20261218211726 agenda_clientes`.
+- La tabla `chat_interactions`, sus tres RPC y los índices esperados existen. Los RPC son SECURITY DEFINER con `search_path` vacío y ejecución reservada a `service_role`.
+- `chat-api` versión 43 está ACTIVE y contiene las tres llamadas RPC de idempotencia.
+- `mensajes.id` es UUID con `gen_random_uuid()`; `conversaciones` exige `telefono`. Los fixtures de CI reflejan esos tipos.
+- La tabla `clientes` existe con RLS y cuatro políticas de titularidad por emisor. La auditoría detectó grants excesivos de `TRUNCATE`, `REFERENCES` y `TRIGGER`; las migraciones correctivas `20261221142849` y `20261221142850` están versionadas, pero aún no aplicadas.
+- El repositorio todavía no contiene el historial completo de las migraciones anteriores del proyecto. No usar este directorio como reconstrucción integral de una base vacía hasta recuperar ese historial.
 
-La organización está en plan Free y no hay ramas de desarrollo de Supabase creadas. La documentación vigente de Supabase indica que las ramas de preview requieren Pro. Por eso no se creó una rama remota ni se generó un costo: la validación SQL se mantiene en PostgreSQL efímero de GitHub Actions. Antes de activar el cambio en el proyecto remoto hará falta un entorno aislado compatible; no se debe usar producción para la primera aplicación de la migración.
+La organización sigue en plan Free y no se creó una rama remota de Supabase ni se generó costo. Las pruebas SQL se ejecutan en PostgreSQL efímero de GitHub Actions. No se aplicaron migraciones ni se desplegaron funciones durante esta auditoría.
 
 ## Límites conocidos antes de producción
 
@@ -74,4 +73,4 @@ La organización está en plan Free y no hay ramas de desarrollo de Supabase cre
 
 ## Estado operativo
 
-Los cambios de esta carpeta y de la Edge Function están solo en la rama GitHub. La migración no fue ejecutada, Supabase no fue modificado, la función desplegada no cambió y Netlify no fue desplegado. La emisión real permanece bloqueada.
+La idempotencia básica de turnos (`claim`/`complete`/`release`) está aplicada en Supabase y desplegada en `chat-api` v43. Sin embargo, el cierre y la creación de conversaciones siguen separados en llamadas REST; la atomicidad nueva todavía no está desplegada y la carrera conocida permanece en producción. La migración `20261222100000_atomic_web_conversation_claim.sql` está versionada en la rama y debe aplicarse antes de actualizar `chat-api`. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.

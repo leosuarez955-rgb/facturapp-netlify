@@ -17,7 +17,7 @@ La Edge Function `chat-api` contempla estas acciones para una sesión autenticad
 1. El borrador se almacena en `conversaciones.pending_factura`: hay un borrador vigente por conversación, no una entidad independiente de borradores.
 2. La sección “Borradores” permite localizar y abrir conversaciones web abiertas con un borrador pendiente.
 3. El historial consulta `facturas_emitidas` y no mezcla borradores con comprobantes registrados como emitidos.
-4. No existe todavía una agenda persistente de clientes. No simularla con almacenamiento local como si fuera información sincronizada.
+4. La tabla persistente `clientes` ya existe en Supabase con RLS por titularidad del emisor. La UI de agenda está en PR #3 (draft) y no se publicó en producción. La auditoría encontró grants de tabla excesivos; las migraciones correctivas están pendientes.
 5. Los mensajes del chat usan una clave UUID de interacción. El backend compara una huella del usuario, emisor, conversación y mensaje para rechazar la reutilización de una clave con otro contenido.
 6. Una interacción completada conserva su respuesta para permitir reintentos sin duplicar mensajes. Los leases recuperan reservas abandonadas; la ventana actual es de 90 segundos y debe contrastarse con los timeouts operativos reales.
 
@@ -25,13 +25,13 @@ La Edge Function `chat-api` contempla estas acciones para una sesión autenticad
 
 La rama contiene:
 
-- Migración `20261218090000_chat_interactions_idempotency.sql`.
+- Migración aplicada `20261218170637_chat_interactions_idempotency.sql`.
 - RPC `claim_chat_interaction`, `complete_chat_interaction` y `release_chat_interaction`.
 - Integración de estas RPC en `chat-api`.
 - Clave de interacción generada por el frontend y persistencia temporal de su identificador en `sessionStorage`.
 - Pruebas SQL y de concurrencia ejecutadas sobre un PostgreSQL descartable en CI.
 
-**Todavía no está activa en el proyecto Supabase remoto:** la migración no se ejecutó y la Edge Function no se desplegó. El PostgreSQL efímero valida la migración contra fixtures de prueba; no reemplaza una validación de integración en un entorno Supabase aislado ni garantiza por sí solo compatibilidad total con el proyecto remoto.
+**Está activa en el proyecto Supabase remoto:** la migración `20261218170637` está registrada y `chat-api` v43 incluye las tres RPC. La CI valida los contratos SQL y concurrencia en PostgreSQL efímero; no reemplaza pruebas integradas de futuras modificaciones en un entorno aislado.
 
 Orden obligatorio:
 1. Verificar el esquema remoto en modo solo lectura.
@@ -45,12 +45,12 @@ Orden obligatorio:
 - La idempotencia de mensajes no equivale a idempotencia de emisión.
 - No se implementó todavía el registro durable de operaciones de emisión, reservas serializadas de numeración ni reconciliación integral con ARCA.
 - Las funciones de emisión y verificación requieren una revisión independiente antes de cualquier habilitación. La emisión permanece bloqueada.
-- La agenda de clientes requiere diseño de tabla, propiedad por emisor, RLS, índices y validaciones.
+- La agenda de clientes ya tiene tabla, propiedad por emisor, RLS, índices y validación local de CUIT. Pendiente aplicar la corrección de privilegios de tabla y de privilegios por defecto.
 - La clave en `sessionStorage` no se comparte entre dispositivos y no sobrevive al cierre definitivo de la pestaña.
 
 ## Restricciones operativas
 
-- Los cambios de esta rama no modifican Supabase ni el sitio publicado en Netlify.
+- Las correcciones actuales permanecen en ramas/PR; no se modificó Supabase ni el sitio publicado en Netlify durante esta auditoría.
 - No ejecutar migraciones ni SQL automáticamente.
-- No habilitar `FACTURAPP_EMISSION_ENABLED`.
+- No quitar el bloqueo hard-coded de `emitir-factura`; ninguna variable de entorno debe habilitar la emisión.
 - No usar producción de ARCA ni emitir comprobantes reales durante el prototipo.

@@ -1,6 +1,5 @@
 -- Facturapp: durable idempotency for web chat turns.
--- Review and apply only in a disposable Supabase development branch first.
--- This migration is intentionally NOT executed by this change.
+-- This migration is already recorded in Supabase as version 20261218170637.
 
 create table if not exists public.chat_interactions (
   conversation_id uuid not null references public.conversaciones(id) on delete cascade,
