@@ -78,7 +78,7 @@ create policy "Owners can delete their clients"
     )
   );
 
-revoke all on table public.clientes from anon;
+revoke all privileges on table public.clientes from public, anon, authenticated;
 grant select, insert, update, delete on table public.clientes to authenticated;
 
 create or replace function public.set_clientes_updated_at()
