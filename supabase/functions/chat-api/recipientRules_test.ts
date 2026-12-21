@@ -30,3 +30,30 @@ Deno.test("no clasifica nombres comunes por terminar en letras similares", () =>
     }
   }
 });
+
+
+Deno.test("fuerza Factura C para monotributistas aunque el modelo sugiera A o B", async () => {
+  const { normalizarTipoComprobanteFactura } = await import("./recipientRules.ts");
+  for (const suggested of ["A", "B", "C", null]) {
+    if (normalizarTipoComprobanteFactura("Monotributista", "factura", suggested) !== "C") {
+      throw new Error("No normalizó a C desde: " + String(suggested));
+    }
+  }
+});
+
+Deno.test("fuerza Factura C para emisores exentos", async () => {
+  const { normalizarTipoComprobanteFactura } = await import("./recipientRules.ts");
+  if (normalizarTipoComprobanteFactura("Sujeto Exento", "factura", "A") !== "C") {
+    throw new Error("No normalizó a C para emisor exento");
+  }
+});
+
+Deno.test("no altera tipos de otras condiciones u operaciones", async () => {
+  const { normalizarTipoComprobanteFactura } = await import("./recipientRules.ts");
+  if (normalizarTipoComprobanteFactura("Responsable Inscripto", "factura", "A") !== "A") {
+    throw new Error("Alteró el tipo A de un Responsable Inscripto");
+  }
+  if (normalizarTipoComprobanteFactura("Monotributista", "nota_credito", "A") !== "A") {
+    throw new Error("Alteró el tipo de una nota de crédito");
+  }
+});
