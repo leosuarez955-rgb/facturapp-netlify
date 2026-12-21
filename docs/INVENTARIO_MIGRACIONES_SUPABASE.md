@@ -17,6 +17,15 @@ El historial remoto registra **28 migraciones**. La carpeta `supabase/migrations
 
 Por lo tanto, **26 migraciones remotas históricas no tienen su archivo SQL correspondiente en el repositorio**. El directorio actual no es un historial completo ni permite reconstruir de forma reproducible una base vacía.
 
+## Recuperación parcial en repositorio separado
+
+El repositorio `leosuarez955-rgb/facturapp-api` contiene una recuperación complementaria:
+
+- `supabase/snapshots/20261217_public_schema.sql`: fotografía del esquema público observado el 17/12/2026; no reemplaza los 26 SQL históricos faltantes.
+- `supabase/migrations/20261218170637_chat_interactions_idempotency.sql` y `20261218211726_agenda_clientes.sql`: migraciones posteriores recuperadas y versionadas.
+- `.github/workflows/reconstructed-baseline.yml`: reconstruye ese snapshot en PostgreSQL descartable, aplica las dos migraciones y ejecuta aserciones de esquema, RLS y privilegios.
+
+Esto permite probar una **reconstrucción del baseline capturado**, pero todavía no acredita una reconstrucción desde cero a través de las 28 migraciones originales ni de todos los componentes administrados de Supabase. La propuesta de endurecimiento de privilegios permanece separada y no se aplica al proyecto compartido.
 ## Historial registrado en Supabase
 
 | Versión | Nombre remoto |
