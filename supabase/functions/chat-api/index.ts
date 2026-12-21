@@ -598,7 +598,15 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const payloadHash = await sha256Hex(JSON.stringify({ user_id: auth.user.id, emisor_id: emisorId, conversacion_id: conv.id, mensaje: message }));
+    // The server hash binds one UUID to the exact authenticated request context.
+    // A deliberate "new conversation" request is not interchangeable with a retry.
+    const payloadHash = await sha256Hex(JSON.stringify({
+      user_id: auth.user.id,
+      emisor_id: emisorId,
+      conversacion_id: conv.id,
+      mensaje: message,
+      nueva_conversacion: p?.nueva_conversacion === true,
+    }));
     const leaseToken = crypto.randomUUID();
     const claim = await admin.rpc("claim_chat_interaction", {
       p_conversation_id: conv.id,
