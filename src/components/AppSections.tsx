@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { configReady, supabase } from "../lib/supabase";
 import { numeroARS, textoSeguro } from "../lib/chat";
+import { camposFaltantesUnicos } from "../lib/draftStatus";
 import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
 
 type AuthMode = "login" | "signup" | "reset";
@@ -241,19 +242,10 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
   const result = response.resultado;
   if (!result || typeof result !== "object") return null;
 
+  if (!["emitir_factura", "info_faltante"].includes(String(result.accion ?? ""))) return null;
+  const isReadyDraft = result.accion === "emitir_factura";
   const receptor = result.receptor && typeof result.receptor === "object" ? result.receptor : {};
-  const missing = Array.isArray(result.campos_faltantes)
-    ? result.campos_faltantes
-        .filter((value): value is string => typeof value === "string")
-        .map((value) => {
-          const labels: Record<string, string> = {
-            "receptor.razon_social": "Nombre o razón social del receptor",
-            "receptor.condicion_iva": "Condición frente al IVA del receptor",
-            "concepto": "Descripción concreta del servicio o bien",
-          };
-          return labels[value] ?? value;
-        })
-    : [];
+  const missing = camposFaltantesUnicos(result.campos_faltantes);
 
   return (
     <div className="draft-card">
@@ -261,11 +253,11 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
         <div className="draft-title-left">
           <span className="letra-badge">{textoSeguro(result.tipo_comprobante, "?")}</span>
           <div>
-            <strong>Vista previa del borrador</strong>
-            <small>No es un comprobante autorizado</small>
+            <strong>{isReadyDraft ? "Vista previa del borrador" : "Datos de la operación"}</strong>
+            <small>{isReadyDraft ? "No es un comprobante autorizado" : "Todavía no es un borrador preparado"}</small>
           </div>
         </div>
-        <span className="draft-tag incomplete">Borrador</span>
+        <span className="draft-tag incomplete">{isReadyDraft ? "Borrador" : "Incompleto"}</span>
       </div>
 
       <div className="draft-grid">
@@ -305,7 +297,9 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
 
       <div className="notice" style={{ marginTop: "0.75rem" }}>
         <ShieldCheck size={17} />
-        <span>Revisá los datos. Este borrador no tiene número, CAE ni validez fiscal.</span>
+        <span>{isReadyDraft
+          ? "Revisá los datos. Este borrador no tiene número, CAE ni validez fiscal."
+          : "Todavía no se guardó como borrador. Completá y validá los datos pendientes. No se envía a ARCA."}</span>
       </div>
     </div>
   );
