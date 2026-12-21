@@ -4,9 +4,9 @@
 
 La emisión de comprobantes debe permanecer deshabilitada durante el prototipo.
 
-La Edge Function `emitir-factura` aplica un bloqueo fail-closed: solo continúa si la variable de entorno del servidor `FACTURAPP_EMISSION_ENABLED` tiene exactamente el valor `true`. Si la variable falta, tiene otro valor o está configurada como `false`, responde HTTP 423 con el código `emision_deshabilitada`.
+La Edge Function `emitir-factura` está ACTIVE en Supabase (versión 45), pero contiene un bloqueo hard-coded `if (true)` que devuelve HTTP 423 (`emision_deshabilitada`) antes de consultar emisores, certificados o servicios ARCA. No existe una variable de entorno que pueda habilitarla: el bloqueo no depende de configuración.
 
-Además, la función rechaza cualquier ambiente distinto de homologación. Esta validación es una segunda barrera y no sustituye la autorización ni la idempotencia durable que todavía deben implementarse.
+El código posterior contiene endpoints de homologación y producción, pero queda inalcanzable mientras se mantenga ese bloqueo. No quitarlo ni reemplazarlo por un feature flag durante el prototipo. La función requiere una revisión independiente antes de cualquier habilitación.
 
 ## Configuración
 
@@ -30,4 +30,15 @@ Se requiere completar y verificar:
 
 ## Restricción operativa
 
-Este cambio en GitHub no modifica la Edge Function ya desplegada. La protección solo estará activa en Supabase después de desplegar expresamente esta versión. Hasta entonces, no se debe considerar que el backend publicado ya aplica este bloqueo.
+El bloqueo ya está activo en la función desplegada v45. Los cambios de estas ramas no modifican esa función. Cualquier despliegue futuro debe conservar el bloqueo hard-coded y no activar emisión real.
+
+
+## Hallazgos de auditoría (21/12/2026)
+
+- Todas las tablas de `public` tienen RLS habilitado.
+- No se encontraron grants de tablas para `anon`; `authenticated` tiene acceso directo solo a `clientes` (CRUD) y lectura de `emisores`.
+- En `clientes` se detectaron grants heredados de `TRUNCATE`, `REFERENCES` y `TRIGGER` para roles de aplicación. Las migraciones correctivas `20261221142849` y `20261221142850` están en GitHub, pendientes de aplicación remota.
+- Los privilegios por defecto de objetos nuevos creados por `postgres` en `public` eran amplios; la segunda migración los cierra para evitar accesos heredados.
+- Supabase informa que la protección contra contraseñas filtradas está deshabilitada. Habilitarla desde Authentication → Settings → Password Security cuando se revise la configuración de Auth.
+- La extensión `pg_net` está en el esquema `public`. No moverla sin revisar primero las tareas `pg_cron` que la utilizan.
+- La migración de idempotencia de chat `20261218170637` está aplicada y `chat-api` v43 está ACTIVE; esto no equivale a idempotencia de emisión.
