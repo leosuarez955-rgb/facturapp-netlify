@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert, FilePlus2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -38,8 +38,10 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const emisorIdRef = useRef(emisorId);
+  emisorIdRef.current = emisorId;
 
-  async function load(isCurrent: () => boolean = () => true) {
+  async function load(isCurrent: () => boolean = () => emisorIdRef.current === emisorId) {
     setLoading(true);
     setError("");
     const { data, error: loadError } = await supabase
@@ -47,17 +49,26 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
       .select("id,emisor_id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
       .eq("emisor_id", emisorId)
       .order("nombre", { ascending: true });
-    if (!isCurrent()) return;
-    if (loadError) setError(loadError.code === "42P01" || loadError.code === "PGRST205"
+    if (!isCurrent() || emisorIdRef.current !== emisorId) return;
+    if (loadError) {
+      setClientes([]);
+      setError(loadError.code === "42P01" || loadError.code === "PGRST205"
       ? "La agenda todavía no está habilitada en la base de datos. Falta aplicar la migración revisada."
       : loadError.message);
-    else setClientes((data ?? []) as Cliente[]);
+    } else setClientes((data ?? []) as Cliente[]);
     setLoading(false);
   }
 
   useEffect(() => {
     let active = true;
-    void load(() => active);
+    setClientes([]);
+    setQuery("");
+    setForm(emptyForm);
+    setEditingId(null);
+    setShowForm(false);
+    setSaving(false);
+    setNotice("");
+    void load(() => active && emisorIdRef.current === emisorId);
     return () => { active = false; };
   }, [emisorId]);
 
@@ -114,6 +125,7 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
     const result = editingId
       ? await supabase.from("clientes").update(payload).eq("id", editingId).eq("emisor_id", emisorId)
       : await supabase.from("clientes").insert(payload);
+    if (emisorIdRef.current !== emisorId) return;
     setSaving(false);
     if (result.error) {
       setError(result.error.code === "23505"
@@ -132,6 +144,7 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
     if (!window.confirm(`¿Eliminar a ${client.nombre} de la agenda? Esta acción no se puede deshacer.`)) return;
     setError("");
     const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id).eq("emisor_id", emisorId);
+    if (emisorIdRef.current !== emisorId) return;
     if (deleteError) setError(deleteError.message);
     else {
       setClientes((current) => current.filter((item) => item.id !== client.id));
