@@ -1,16 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { esPersonaJuridica, normalizarTipoComprobanteFactura, normalizarCuit, validarCuitModulo11 } from "./recipientRules.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAllowedOrigin } from "./originRules.ts";
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const ALLOWED_ORIGINS = new Set([
-  "https://factur4pp.netlify.app",
-  "https://deploy-preview-2--factur4pp.netlify.app",
-  "https://deploy-preview-3--factur4pp.netlify.app",
-  "https://deploy-preview-4--factur4pp.netlify.app",
-]);
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
 const PRIMARY_TIMEOUT_MS = 20000;
@@ -85,7 +80,7 @@ function response(body: unknown, status: number, origin = ""): Response {
     "Cache-Control": "no-store",
     "Vary": "Origin",
   });
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Headers", "authorization, content-type, apikey, x-client-info");
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -94,7 +89,7 @@ function response(body: unknown, status: number, origin = ""): Response {
 }
 
 function originAllowed(origin: string): boolean {
-  return !origin || ALLOWED_ORIGINS.has(origin);
+  return !origin || isAllowedOrigin(origin);
 }
 
 function nullableString(v: unknown, max = 500): boolean {
@@ -310,7 +305,7 @@ Deno.serve(async (req: Request) => {
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
     });
-    if (origin && ALLOWED_ORIGINS.has(origin)) h.set("Access-Control-Allow-Origin", origin);
+    if (origin && isAllowedOrigin(origin)) h.set("Access-Control-Allow-Origin", origin);
     return new Response(null, { status: 204, headers: h });
   }
   if (!originAllowed(origin)) return response({ error: "Origen no permitido." }, 403, origin);
