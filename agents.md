@@ -23,6 +23,7 @@ El prototipo prioriza simplicidad, claridad y operación de bajo costo. No debe 
 - Nunca incluir `service_role`, claves privadas, certificados, tokens ni secretos en el frontend o en Git.
 - Todas las operaciones deben validar sesión, propiedad del emisor y alcance de la conversación.
 - Al crear tablas en `public`, revocar explícitamente `ALL` de `PUBLIC`, `anon` y `authenticated` antes de conceder solo los privilegios CRUD necesarios; RLS no protege frente a `TRUNCATE`. Revisar también los privilegios efectivos y las políticas.
+- Mantener los privilegios por defecto de objetos nuevos en `public` cerrados para `anon`, `authenticated` y `service_role`; cada migración debe conceder acceso explícito a los roles que realmente lo necesiten. Las funciones deben tener `EXECUTE` explícito y nunca heredar ejecución pública por defecto.
 - No tratar errores de red/ARCA como rechazos fiscales confirmados.
 - No alterar el formato QR de `comprobantePdf.ts` sin revisar el impacto.
 - No ejecutar SQL, migraciones, cambios de RLS, secretos ni despliegues remotos sin autorización concreta.
