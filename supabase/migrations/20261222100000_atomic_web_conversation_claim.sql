@@ -76,6 +76,13 @@ begin
   for update;
 
   if p_start_new then
+    if found and exists (
+      select 1 from public.chat_interactions
+      where conversation_id = v_existing.id and status = 'processing'
+    ) then
+      return pg_catalog.jsonb_build_object('status', 'busy', 'conversation_id', v_existing.id);
+    end if;
+
     if found and v_existing.pending_factura is not null then
       return pg_catalog.jsonb_build_object(
         'status', 'draft_pending',
