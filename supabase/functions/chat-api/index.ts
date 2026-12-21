@@ -625,26 +625,10 @@ Deno.serve(async (req: Request) => {
       return response({ error: "No se pudo reservar el procesamiento del mensaje." }, 503, origin);
     }
 
-    if (!conv) {
-      const { data, error } = await admin.from("conversaciones")
-        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta,estado")
-        .eq("id", conversationId)
-        .eq("emisor_id", emisorId)
-        .eq("telefono", "web:" + auth.user.id)
-        .eq("canal", "web")
-        .maybeSingle();
-      if (error || !data) {
-        await admin.rpc("release_chat_interaction", {
-          p_conversation_id: conversationId,
-          p_interaction_id: interactionId,
-          p_lease_token: leaseToken,
-        });
-        return response({ error: "No se pudo recuperar la conversación reservada." }, 503, origin);
-      }
-      conv = data;
-    }
-
-    activeInteraction = { conversationId: conv.id, interactionId, leaseToken };
+    // Register the lease immediately after the durable claim. If the next
+    // conversation lookup throws (network failure), the outer catch must still
+    // be able to release the lease instead of waiting for its 90-second expiry.
+    activeInteraction = { conversationId, interactionId, leaseToken };
     const releaseInteraction = async () => {
       if (!activeInteraction) return;
       await admin.rpc("release_chat_interaction", {
@@ -654,6 +638,22 @@ Deno.serve(async (req: Request) => {
       });
       activeInteraction = null;
     };
+
+    if (!conv) {
+      const { data, error } = await admin.from("conversaciones")
+        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta,estado")
+        .eq("id", conversationId)
+        .eq("emisor_id", emisorId)
+        .eq("telefono", "web:" + auth.user.id)
+        .eq("canal", "web")
+        .maybeSingle();
+      if (error || !data) {
+        await releaseInteraction();
+        return response({ error: "No se pudo recuperar la conversación reservada." }, 503, origin);
+      }
+      conv = data;
+      activeInteraction = { conversationId: conv.id, interactionId, leaseToken };
+    }
 
     const { data: count, error: rateError } = await admin.rpc("registrar_mensaje_rate_limit", {
       p_telefono: "web:" + auth.user.id,
