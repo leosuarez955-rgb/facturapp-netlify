@@ -28,6 +28,31 @@ insert into public.emisores (id, owner_user_id) values
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222');
 
 \ir ../migrations/20261218193000_agenda_clientes.sql
+\ir ../migrations/20261221180000_revoke_excess_client_table_privileges.sql
+
+
+-- Table-level grants must not bypass row-level ownership controls.
+do $
+begin
+  if has_table_privilege('authenticated', 'public.clientes', 'TRUNCATE')
+     or has_table_privilege('authenticated', 'public.clientes', 'REFERENCES')
+     or has_table_privilege('authenticated', 'public.clientes', 'TRIGGER') then
+    raise exception 'Authenticated role has an unnecessary table-level privilege on clientes';
+  end if;
+  if has_table_privilege('anon', 'public.clientes', 'SELECT')
+     or has_table_privilege('anon', 'public.clientes', 'INSERT')
+     or has_table_privilege('anon', 'public.clientes', 'UPDATE')
+     or has_table_privilege('anon', 'public.clientes', 'DELETE') then
+    raise exception 'Anonymous role has access to clientes';
+  end if;
+  if not has_table_privilege('authenticated', 'public.clientes', 'SELECT')
+     or not has_table_privilege('authenticated', 'public.clientes', 'INSERT')
+     or not has_table_privilege('authenticated', 'public.clientes', 'UPDATE')
+     or not has_table_privilege('authenticated', 'public.clientes', 'DELETE') then
+    raise exception 'Authenticated role is missing a required CRUD privilege on clientes';
+  end if;
+end;
+$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
