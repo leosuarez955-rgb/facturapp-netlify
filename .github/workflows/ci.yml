@@ -99,6 +99,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions
         run: |
+          deno test --node-modules-dir=auto supabase/functions/chat-api/geminiClient_test.ts
           deno test --node-modules-dir=auto supabase/functions/chat-api/recipientRules_test.ts
           deno check --node-modules-dir=auto supabase/functions/chat-api/index.ts
           deno check --node-modules-dir=auto supabase/functions/emitir-factura/index.ts
