@@ -1,7 +1,7 @@
 export type GeminiResult = {
   ok: boolean;
   status: number;
-  data: unknown;
+  data: any;
   requestId?: string;
 };
 
