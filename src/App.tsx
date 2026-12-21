@@ -244,10 +244,10 @@ function App() {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
   }, [lines, sending]);
 
-  async function send(textOverride?: string, startNewConversation = false, retryAttempt?: PendingChatAttempt) {
+  async function send(textOverride?: string, startNewConversation = false, retryAttempt?: PendingChatAttempt, sendAsNew = false) {
     const message = (textOverride ?? draft).trim();
     if (!message || !emisorId || !session?.user.id || sendingRef.current) return;
-    if (pendingRetry && !retryAttempt) {
+    if (pendingRetry && !retryAttempt && !sendAsNew) {
       setScreenError("Hay un intento cuyo resultado no se pudo confirmar. Elegí Reintentar o Enviar como nuevo.");
       return;
     }
@@ -675,7 +675,7 @@ function App() {
                   const nextMessage = draft.trim();
                   clearPendingInteraction();
                   setScreenError("");
-                  void send(nextMessage);
+                  void send(nextMessage, false, undefined, true);
                 }}>
                   Enviar como nuevo
                 </button>
