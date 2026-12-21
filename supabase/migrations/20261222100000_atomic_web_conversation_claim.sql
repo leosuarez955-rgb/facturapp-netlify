@@ -146,7 +146,12 @@ begin
   -- A newly created/replaced conversation must never commit without its first
   -- durable claim. Raising rolls back both the close and insert above.
   if v_claim->>'status' <> 'claimed' then
-    raise exception 'initial web interaction claim failed: %', v_claim->>'status';
+    -- Existing conversations have no preceding lifecycle mutation to roll back;
+    -- surface normal busy/conflict states to the caller. A new/replaced conversation
+    -- must roll back unless its first interaction was durably claimed.
+    if p_start_new or not v_has_existing then
+      raise exception 'initial web interaction claim failed: %', v_claim->>'status';
+    end if;
   end if;
 
   return v_claim || pg_catalog.jsonb_build_object('conversation_id', v_conversation_id);
