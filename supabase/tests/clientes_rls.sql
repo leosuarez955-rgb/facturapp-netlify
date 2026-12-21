@@ -32,7 +32,7 @@ insert into public.emisores (id, owner_user_id) values
 
 
 -- Table-level grants must not bypass row-level ownership controls.
-do $
+do $privcheck$
 begin
   if has_table_privilege('authenticated', 'public.clientes', 'TRUNCATE')
      or has_table_privilege('authenticated', 'public.clientes', 'REFERENCES')
@@ -52,7 +52,7 @@ begin
     raise exception 'Authenticated role is missing a required CRUD privilege on clientes';
   end if;
 end;
-$;
+$privcheck$;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
