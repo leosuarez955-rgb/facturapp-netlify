@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { ChatRequestError, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
@@ -304,8 +304,20 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
-      // Preserve the exact original payload and UUID. Never infer a retry from matching text.
-      setPendingRetry(attempt);
+      const definitiveClientResponse = err instanceof ChatRequestError &&
+        err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+      if (definitiveClientResponse) {
+        // A definitive rejection is not an uncertain attempt; the next submit gets a fresh UUID.
+        setPendingRetry(null);
+        try {
+          sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
+        } catch {
+          // A stale copy is harmless; it will be validated against the current user and issuer.
+        }
+      } else {
+        // Network errors, 202 processing, throttling and 5xx preserve the exact original attempt.
+        setPendingRetry(attempt);
+      }
       setDraft(attempt.message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
