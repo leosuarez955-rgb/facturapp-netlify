@@ -85,4 +85,6 @@ La organización sigue en plan Free y no se creó una rama remota de Supabase ni
 
 ## Estado operativo
 
+La migración `20261222100000_atomic_web_conversation_claim.sql` y el uso de `resolve_web_conversation_and_claim` están versionados en las ramas, pero aún no están aplicados en Supabase ni desplegados. El despliegue futuro debe aplicar primero esa migración y verificarla; recién después podrá actualizarse `chat-api`. No desplegar la función nueva antes de tener la RPC disponible.
+
 La versión previamente desplegada de `chat-api` no incluye todavía el nuevo hash con `nueva_conversacion`. Este cambio permanece en la rama y requiere revisión, pruebas finales y despliegue coordinado antes de considerarse activo. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.
