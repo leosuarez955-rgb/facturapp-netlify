@@ -502,6 +502,8 @@ Deno.serve(async (req: Request) => {
     const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
     const message = typeof p?.mensaje === "string" ? p.mensaje.trim() : "";
     let conversationId = typeof p?.conversacion_id === "string" ? p.conversacion_id : null;
+    // Preserve the caller's original value (including absence) before resolving a prior UUID.
+    const requestedConversationId = conversationId;
     const interactionId = typeof p?.interaction_id === "string" ? p.interaction_id : "";
     if (!emisorId || !message) return response({ error: "emisor_id y mensaje son obligatorios." }, 400, origin);
     if (!ID_RE.test(emisorId) || (conversationId !== null && !ID_RE.test(conversationId)) || !UUID_RE.test(interactionId)) return response({ error: "Identificador inválido o falta la clave de interacción." }, 400, origin);
@@ -604,6 +606,7 @@ Deno.serve(async (req: Request) => {
       user_id: auth.user.id,
       emisor_id: emisorId,
       conversacion_id: conv.id,
+      conversacion_solicitada: requestedConversationId,
       mensaje: message,
       nueva_conversacion: p?.nueva_conversacion === true,
     }));
