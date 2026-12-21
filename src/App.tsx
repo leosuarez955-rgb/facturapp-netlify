@@ -16,10 +16,11 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { ChatRequestError, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
+import { mensajeEstadoBorrador } from "./lib/draftStatus";
 
 type ChatLine = {
   id: string;
@@ -32,17 +33,20 @@ function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
-async function hashInteractionRequest(value: string): Promise<string> {
-  try {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  } catch {
-    // If Web Crypto is unavailable, keep sending functional without session persistence.
-    return "";
-  }
-}
+type PendingChatAttempt = {
+  interactionId: string;
+  message: string;
+  emisorId: string;
+  userId: string;
+  conversationId: string | null;
+  startNewConversation: boolean;
+};
 
 const INTERACTION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function pendingAttemptStorageKey(userId: string, emisorId: string): string {
+  return `facturapp:pending-attempt:v2:${userId}:${emisorId}`;
+}
 
 function App() {
   const [sessionReady, setSessionReady] = useState(false);
@@ -55,6 +59,7 @@ function App() {
   const [forceNewConversation, setForceNewConversation] = useState(false);
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
+  const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
   const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores" | "clientes">("asistente");
   const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
@@ -66,19 +71,47 @@ function App() {
   const [borradoresError, setBorradoresError] = useState("");
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
+  const deletingDraftRef = useRef(false);
   const [draftsReload, setDraftsReload] = useState(0);
-  const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
+  const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const skipNextConversationRestoreRef = useRef(false);
 
   function clearPendingInteraction(forEmisorId = emisorId) {
-    pendingInteractionRef.current = null;
-    if (!forEmisorId) return;
+    setPendingRetry(null);
+    if (!forEmisorId || !session?.user.id) return;
     try {
+      sessionStorage.removeItem(pendingAttemptStorageKey(session.user.id, forEmisorId));
+      sessionStorage.removeItem(`facturapp:pending-interactions:${forEmisorId}`);
       sessionStorage.removeItem(`facturapp:pending-interaction:${forEmisorId}`);
     } catch {
-      // Storage may be unavailable; clearing the in-memory key is still useful.
+      // Storage may be unavailable; the server-side idempotency key remains authoritative.
     }
   }
+
+  useEffect(() => {
+    if (!session?.user.id || !emisorId) {
+      setPendingRetry(null);
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem(pendingAttemptStorageKey(session.user.id, emisorId));
+      const value = raw ? JSON.parse(raw) as Partial<PendingChatAttempt> : null;
+      if (value && value.userId === session.user.id && value.emisorId === emisorId &&
+          typeof value.interactionId === "string" && INTERACTION_UUID_RE.test(value.interactionId) &&
+          typeof value.message === "string" && value.message.length > 0 &&
+          (value.conversationId === null || typeof value.conversationId === "string") &&
+          typeof value.startNewConversation === "boolean") {
+        setPendingRetry(value as PendingChatAttempt);
+        setDraft((current) => current || value.message!);
+      } else {
+        setPendingRetry(null);
+      }
+    } catch {
+      setPendingRetry(null);
+    }
+  }, [session?.user.id, emisorId]);
 
   useEffect(() => {
     let active = true;
@@ -133,6 +166,10 @@ function App() {
 
   useEffect(() => {
     if (!session || !emisorId || forceNewConversation) return;
+    if (skipNextConversationRestoreRef.current) {
+      skipNextConversationRestoreRef.current = false;
+      return;
+    }
     let active = true;
     obtenerUltimaConversacion(emisorId)
       .then((conversation) => {
@@ -207,74 +244,119 @@ function App() {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
   }, [lines, sending]);
 
-  async function send(textOverride?: string) {
+  async function send(textOverride?: string, startNewConversation = false, retryAttempt?: PendingChatAttempt, sendAsNew = false) {
     const message = (textOverride ?? draft).trim();
-    if (!message || !emisorId || sending) return;
+    if (!message || !emisorId || !session?.user.id || sendingRef.current) return;
+    if (pendingRetry && !retryAttempt && !sendAsNew) {
+      setScreenError("Hay un intento cuyo resultado no se pudo confirmar. Elegí Reintentar o Enviar como nuevo.");
+      return;
+    }
+
+    const isStartingNewConversation = retryAttempt?.startNewConversation ?? (forceNewConversation || startNewConversation);
+    const attempt: PendingChatAttempt = retryAttempt ?? {
+      interactionId: crypto.randomUUID(),
+      message,
+      emisorId,
+      userId: session.user.id,
+      conversationId: isStartingNewConversation ? null : (conversationId ?? null),
+      startNewConversation: isStartingNewConversation,
+    };
+    if (attempt.message !== message || attempt.emisorId !== emisorId || attempt.userId !== session.user.id) {
+      setScreenError("El intento pendiente no coincide con la sesión o el mensaje actual. Enviá como nuevo si querés iniciar otra operación.");
+      return;
+    }
+
+    // Lock synchronously before any asynchronous work; persist the exact request before fetch.
+    sendingRef.current = true;
     setDraft("");
     setSending(true);
     setScreenError("");
-    const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
-    setLines((prev) => [...prev, userLine]);
-    // Do not store the message or other personal data in browser storage.
-    // The fingerprint lets the same uncertain request reuse its UUID after reload.
-    const requestKey = JSON.stringify([emisorId, forceNewConversation, message]);
-    const fingerprint = await hashInteractionRequest(requestKey);
-    const storageKey = `facturapp:pending-interaction:${emisorId}`;
-    let storedInteractionId: string | null = null;
+    setPendingRetry(attempt);
     try {
-      const raw = fingerprint ? sessionStorage.getItem(storageKey) : null;
-      const stored = raw ? JSON.parse(raw) as { fingerprint?: unknown; id?: unknown } : null;
-      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
-        storedInteractionId = stored.id;
-      }
+      sessionStorage.setItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId), JSON.stringify(attempt));
     } catch {
-      // Storage may be unavailable; in-memory idempotency still applies.
+      // In-memory retry remains available; a reload may require the user to start a new operation.
     }
-    const interactionId = pendingInteractionRef.current?.requestKey === requestKey
-      ? pendingInteractionRef.current.id
-      : storedInteractionId ?? crypto.randomUUID();
-    pendingInteractionRef.current = { requestKey, id: interactionId };
+    if (!retryAttempt) setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "user", text: message }]);
+
     try {
-      if (fingerprint) sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id: interactionId }));
-    } catch {
-      // Storage may be unavailable; do not block sending the message.
-    }
-    try {
-      const result = await enviarMensaje(emisorId, message, interactionId, conversationId, forceNewConversation);
-      if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
+      const result = await enviarMensaje(
+        attempt.emisorId,
+        attempt.message,
+        attempt.interactionId,
+        attempt.conversationId ?? undefined,
+        attempt.startNewConversation
+      );
+      setPendingRetry(null);
       try {
-        const raw = sessionStorage.getItem(storageKey);
-        const stored = raw ? JSON.parse(raw) as { id?: unknown } : null;
-        if (stored?.id === interactionId) sessionStorage.removeItem(storageKey);
+        sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
       } catch {
-        // A stale storage entry is harmless; the backend remains idempotent.
+        // A stale local copy cannot override the completed server result.
       }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
+      if (attempt.startNewConversation) skipNextConversationRestoreRef.current = true;
       setForceNewConversation(false);
       const parsed = result.resultado;
-      const assistantText = textoSeguro(
+      const assistantText = mensajeEstadoBorrador(
         parsed?.mensaje_para_usuario,
+        parsed,
         "Recibí la respuesta, pero no contiene un mensaje legible."
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
-      // Keep the user text available after a temporary failure.
-      setDraft(message);
+      const definitiveClientResponse = err instanceof ChatRequestError &&
+        err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+      if (definitiveClientResponse) {
+        // A definitive rejection is not an uncertain attempt; the next submit gets a fresh UUID.
+        setPendingRetry(null);
+        try {
+          sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
+        } catch {
+          // A stale copy is harmless; it will be validated against the current user and issuer.
+        }
+      } else {
+        // Network errors, 202 processing, throttling and 5xx preserve the exact original attempt.
+        setPendingRetry(attempt);
+      }
+      setDraft(attempt.message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
+  function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    if (sendingRef.current) {
+      setScreenError("Esperá a que termine la respuesta actual antes de iniciar una factura desde la agenda.");
+      return;
+    }
+    const details = [
+      `Nombre o razón social: ${client.nombre}`,
+      `CUIT: ${client.cuit || "pendiente de informar"}`,
+      `Condición frente al IVA: ${client.condicion_iva || "pendiente de informar"}`,
+    ].join("\n");
+    const message = [
+      "Quiero preparar una factura para este cliente de mi agenda. Usá estos datos como datos del receptor y no inventes los que falten:",
+      details,
+      "No inventes ni completes los campos pendientes. Pedime en un solo mensaje todos los datos que falten para poder preparar el borrador: CUIT válido cuando corresponda, condición frente al IVA, descripción concreta del bien o servicio e importe total. Conservá el nombre y cualquier otro dato que sí esté informado. No digas que vas a emitir o enviar el comprobante.",
+    ].join("\n\n");
+    clearPendingInteraction();
+    setLines([]);
+    setConversationId(undefined);
+    setForceNewConversation(true);
+    setActiveView("asistente");
+    void send(message, true);
+  }
 
   async function deleteSavedDraft(id: string) {
-    if (!emisorId || deletingDraftId || openingDraftId) return;
-    const confirmed = window.confirm("¿Eliminar este borrador? Esta acción no se puede deshacer. La conversación se conservará, pero el borrador dejará de estar disponible.");
-    if (!confirmed) return;
+    if (!emisorId || deletingDraftRef.current || deletingDraftId || openingDraftId) return;
+    deletingDraftRef.current = true;
     setDeletingDraftId(id);
     setBorradoresError("");
     try {
       await eliminarBorrador(emisorId, id);
       setBorradores((current) => current.filter((item) => item.id !== id));
+      setDraftPendingDeletion((current) => current?.id === id ? null : current);
       setLines((current) => current.map((line) =>
         line.response?.conversacion_id === id
           ? { ...line, text: "Eliminaste este borrador. La conversación se conservó.", response: undefined }
@@ -284,6 +366,7 @@ function App() {
     } catch (error) {
       setBorradoresError(getError(error));
     } finally {
+      deletingDraftRef.current = false;
       setDeletingDraftId(null);
     }
   }
@@ -563,6 +646,10 @@ function App() {
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
+              if (pendingRetry) {
+                setScreenError("Hay un intento pendiente. Elegí Reintentar o Enviar como nuevo.");
+                return;
+              }
               void send();
             }}
           >
@@ -589,6 +676,24 @@ function App() {
               <Send size={17} />
             </button>
           </form>
+          {pendingRetry && (
+            <div className="pending-retry" role="status">
+              <p>El resultado del último envío es incierto. No se enviará automáticamente otra vez.</p>
+              <div className="composer-actions">
+                <button type="button" className="outline-btn" disabled={sending} onClick={() => void send(pendingRetry.message, pendingRetry.startNewConversation, pendingRetry)}>
+                  Reintentar el mismo intento
+                </button>
+                <button type="button" className="primary-btn" disabled={sending || !draft.trim()} onClick={() => {
+                  const nextMessage = draft.trim();
+                  clearPendingInteraction();
+                  setScreenError("");
+                  void send(nextMessage, false, undefined, true);
+                }}>
+                  Enviar como nuevo
+                </button>
+              </div>
+            </div>
+          )}
 
           <p className="disclaimer">
             <ShieldCheck size={14} /> Prototipo: solo prepara borradores. No autoriza ni emite comprobantes ante ARCA.
@@ -603,7 +708,7 @@ function App() {
                 <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
@@ -661,7 +766,7 @@ function App() {
                           <button type="button" className="text-btn" onClick={() => void openSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null}>
                             {openingDraftId === item.id ? "Abriendo…" : "Abrir borrador"}
                           </button>
-                          <button type="button" className="text-btn danger-btn" onClick={() => void deleteSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null} aria-label="Eliminar borrador">
+                          <button type="button" className="text-btn danger-btn" onClick={() => setDraftPendingDeletion(item)} disabled={openingDraftId !== null || deletingDraftId !== null} aria-label="Solicitar eliminación del borrador">
                             <Trash2 size={14} /> {deletingDraftId === item.id ? "Eliminando…" : "Eliminar"}
                           </button>
                         </div>
@@ -672,6 +777,27 @@ function App() {
               </div>
             )}
           </section>
+        )}
+        {draftPendingDeletion && (
+          <div className="confirmation-backdrop" role="presentation">
+            <section className="confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-draft-title" aria-describedby="delete-draft-description">
+              <div className="confirmation-icon"><Trash2 size={21} /></div>
+              <h2 id="delete-draft-title">¿Eliminar este borrador?</h2>
+              <p id="delete-draft-description">Vas a eliminar la preparación guardada. Esta acción no se puede deshacer; la conversación se conservará.</p>
+              <div className="confirmation-summary">
+                <strong>{draftPendingDeletion.pending_factura.tipo_operacion === "nota_credito" ? "Nota de crédito" : draftPendingDeletion.pending_factura.tipo_operacion === "nota_debito" ? "Nota de débito" : "Factura"} {draftPendingDeletion.pending_factura.tipo_comprobante || ""}</strong>
+                <span>{textoSeguro(draftPendingDeletion.pending_factura.receptor?.razon_social, "Receptor sin identificar")}</span>
+                <strong className="mono">{numeroARS(draftPendingDeletion.pending_factura.importe_total)}</strong>
+                <small>{draftPendingDeletion.created_at ? new Date(draftPendingDeletion.created_at).toLocaleString("es-AR") : "Fecha no informada"}</small>
+              </div>
+              <div className="confirmation-actions">
+                <button type="button" className="outline-btn" onClick={() => setDraftPendingDeletion(null)} disabled={deletingDraftId !== null}>Cancelar</button>
+                <button type="button" className="primary-btn confirmation-delete" onClick={() => void deleteSavedDraft(draftPendingDeletion.id)} disabled={deletingDraftId !== null}>
+                  <Trash2 size={15} /> {deletingDraftId === draftPendingDeletion.id ? "Eliminando…" : "Sí, eliminar borrador"}
+                </button>
+              </div>
+            </section>
+          </div>
         )}
       </main>
     </div>
