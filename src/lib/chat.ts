@@ -65,6 +65,13 @@ export type ConversacionRecuperada = {
   mensajes: MensajeGuardado[];
 };
 
+export class ChatRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ChatRequestError";
+  }
+}
+
 export type RespuestaChat = {
   ok?: boolean;
   conversacion_id?: string;
@@ -108,12 +115,12 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
   const statusOk = response.ok;
   if (!statusOk || !record || typeof record.error === "string") {
     const message = record && typeof record.error === "string" ? record.error : "";
-    if (response.status === 401) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
-    if (response.status === 403) throw new Error(message || "El servicio rechazó la solicitud por permisos o configuración (403). Esto no demuestra por sí solo un problema de CORS.");
-    if (response.status === 404) throw new Error(message || "No se encontró la función solicitada (404). Puede que el backend todavía no tenga esta versión desplegada.");
-    if (response.status === 429) throw new Error(message || "Llegaste al límite temporal. Esperá un minuto.");
-    if (response.status >= 500) throw new Error(message || "El servicio tuvo un problema interno. Intentá nuevamente más tarde.");
-    throw new Error(message || `El servicio respondió con un error (${response.status || "respuesta inválida"}).`);
+    if (response.status === 401) throw new ChatRequestError("Tu sesión venció. Volvé a iniciar sesión.", response.status);
+    if (response.status === 403) throw new ChatRequestError(message || "El servicio rechazó la solicitud por permisos o configuración (403). Esto no demuestra por sí solo un problema de CORS.", response.status);
+    if (response.status === 404) throw new ChatRequestError(message || "No se encontró la función solicitada (404). Puede que el backend todavía no tenga esta versión desplegada.", response.status);
+    if (response.status === 429) throw new ChatRequestError(message || "Llegaste al límite temporal. Esperá un minuto.", response.status);
+    if (response.status >= 500) throw new ChatRequestError(message || "El servicio tuvo un problema interno. Intentá nuevamente más tarde.", response.status);
+    throw new ChatRequestError(message || `El servicio respondió con un error (${response.status || "respuesta inválida"}).`, response.status);
   }
   return record;
 }
