@@ -76,6 +76,17 @@ begin
   for update;
 
   if p_start_new then
+    -- An expired lease can no longer complete (complete_chat_interaction fences it).
+    -- Release it before deciding whether an active worker blocks replacement.
+    if found then
+      update public.chat_interactions
+      set status = 'retryable', lease_token = null, lease_until = null,
+          updated_at = pg_catalog.now()
+      where conversation_id = v_existing.id
+        and status = 'processing'
+        and lease_until <= pg_catalog.now();
+    end if;
+
     if found and exists (
       select 1 from public.chat_interactions
       where conversation_id = v_existing.id and status = 'processing'
