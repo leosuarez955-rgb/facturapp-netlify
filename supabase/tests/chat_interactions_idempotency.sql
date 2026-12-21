@@ -54,11 +54,12 @@ create table public.mensajes (
 );
 
 \ir ../migrations/20261218170637_chat_interactions_idempotency.sql
+\ir ../migrations/20261222100000_atomic_web_conversation_claim.sql
 
 begin;
 
-insert into public.emisores (id, cuit, razon_social, punto_venta, condicion_iva)
-values ('11111111-1111-4111-8111-111111111111', '20123456786', 'Emisor de prueba', 1, 'Monotributista');
+insert into public.emisores (id, cuit, razon_social, punto_venta, condicion_iva, owner_user_id)
+values ('11111111-1111-4111-8111-111111111111', '20123456786', 'Emisor de prueba', 1, 'Monotributista', '99999999-9999-4999-8999-999999999999');
 
 insert into public.conversaciones (id, emisor_id, telefono, canal, estado)
 values
@@ -74,6 +75,71 @@ declare
   v_hash constant text := repeat('a', 64);
   v_response jsonb := '{"ok":true,"resultado":{"mensaje_para_usuario":"Borrador guardado"}}'::jsonb;
 begin
+
+  -- First web message creates its conversation and claims its interaction atomically.
+  v_result := public.resolve_web_conversation_and_claim(
+    '11111111-1111-4111-8111-111111111111',
+    '99999999-9999-4999-8999-999999999999',
+    '44444444-4444-4444-8444-444444444444',
+    'aaaaaaaa-0000-4000-8000-000000000010',
+    repeat('f', 64), v_token, false
+  );
+  if v_result->>'status' <> 'claimed'
+     or v_result->>'conversation_id' <> '44444444-4444-4444-8444-444444444444' then
+    raise exception 'initial web conversation was not created and claimed atomically: %', v_result;
+  end if;
+  perform public.release_chat_interaction('44444444-4444-4444-8444-444444444444','aaaaaaaa-0000-4000-8000-000000000010',v_token);
+
+  -- Replacement closes the prior conversation only when the new claim succeeds.
+  v_result := public.resolve_web_conversation_and_claim(
+    '11111111-1111-4111-8111-111111111111',
+    '99999999-9999-4999-8999-999999999999',
+    '55555555-5555-4555-8555-555555555555',
+    'aaaaaaaa-0000-4000-8000-000000000011',
+    repeat('e', 64), v_new_token, true
+  );
+  if v_result->>'status' <> 'claimed'
+     or v_result->>'conversation_id' <> '55555555-5555-4555-8555-555555555555'
+     or (select estado from public.conversaciones where id='44444444-4444-4444-8444-444444444444') <> 'cerrada' then
+    raise exception 'new web operation did not replace the prior conversation atomically: %', v_result;
+  end if;
+  perform public.release_chat_interaction('55555555-5555-4555-8555-555555555555','aaaaaaaa-0000-4000-8000-000000000011',v_new_token);
+
+  -- A pending draft blocks replacement without closing the current conversation.
+  update public.conversaciones set pending_factura='{"importe_total":1000}'::jsonb
+  where id='55555555-5555-4555-8555-555555555555';
+  v_result := public.resolve_web_conversation_and_claim(
+    '11111111-1111-4111-8111-111111111111',
+    '99999999-9999-4999-8999-999999999999',
+    '66666666-6666-4666-8666-666666666666',
+    'aaaaaaaa-0000-4000-8000-000000000012',
+    repeat('d', 64), v_token, true
+  );
+  if v_result->>'status' <> 'draft_pending'
+     or (select estado from public.conversaciones where id='55555555-5555-4555-8555-555555555555') <> 'abierta'
+     or exists(select 1 from public.conversaciones where id='66666666-6666-4666-8666-666666666666') then
+    raise exception 'pending draft did not prevent conversation replacement: %', v_result;
+  end if;
+
+  -- A forced insert failure must roll back the preceding close.
+  update public.conversaciones set pending_factura=null
+  where id='55555555-5555-4555-8555-555555555555';
+  begin
+    perform public.resolve_web_conversation_and_claim(
+      '11111111-1111-4111-8111-111111111111',
+      '99999999-9999-4999-8999-999999999999',
+      '55555555-5555-4555-8555-555555555555',
+      'aaaaaaaa-0000-4000-8000-000000000013',
+      repeat('c', 64), v_token, true
+    );
+    raise exception 'duplicate conversation id unexpectedly succeeded';
+  exception when unique_violation then
+    null;
+  end;
+  if (select estado from public.conversaciones where id='55555555-5555-4555-8555-555555555555') <> 'abierta' then
+    raise exception 'failed replacement left the previous conversation closed';
+  end if;
+
   -- NULL payload hashes must be rejected explicitly, not by a later NOT NULL constraint.
   begin
     perform public.claim_chat_interaction(
