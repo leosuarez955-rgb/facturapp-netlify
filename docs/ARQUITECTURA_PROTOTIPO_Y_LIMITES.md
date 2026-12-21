@@ -52,5 +52,5 @@ Orden obligatorio:
 
 - Las correcciones actuales permanecen en ramas/PR; no se modificó Supabase ni el sitio publicado en Netlify durante esta auditoría.
 - No ejecutar migraciones ni SQL automáticamente.
-- No habilitar `FACTURAPP_EMISSION_ENABLED`.
+- No quitar el bloqueo hard-coded de `emitir-factura`; ninguna variable de entorno debe habilitar la emisión.
 - No usar producción de ARCA ni emitir comprobantes reales durante el prototipo.
