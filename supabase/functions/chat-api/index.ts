@@ -523,6 +523,9 @@ Deno.serve(async (req: Request) => {
     }
 
     let conv: any;
+    let claim: any;
+    const leaseToken = crypto.randomUUID();
+
     if (conversationId) {
       const { data, error } = await admin.from("conversaciones")
         .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta,estado")
@@ -533,12 +536,26 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (error || !data) return response({ error: "La conversación no existe o no pertenece al emisor." }, 404, origin);
       conv = data;
+
+      const payloadHash = await sha256Hex(JSON.stringify({
+        user_id: auth.user.id,
+        emisor_id: emisorId,
+        conversacion_id: conv.id,
+        conversacion_solicitada: requestedConversationId,
+        mensaje: message,
+        nueva_conversacion: p?.nueva_conversacion === true,
+      }));
+      claim = await admin.rpc("claim_chat_interaction", {
+        p_conversation_id: conv.id,
+        p_emisor_id: emisorId,
+        p_interaction_id: interactionId,
+        p_payload_hash: payloadHash,
+        p_lease_token: leaseToken,
+      });
     } else {
       const tel = "web:" + auth.user.id;
-      // The schema permits only one non-closed web conversation per issuer/user.
-      // A new operation closes the previous conversation first, preserving its messages.
       const { data: existing, error: existingError } = await admin.from("conversaciones")
-        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
+        .select("id,pending_factura")
         .eq("emisor_id", emisorId)
         .eq("telefono", tel)
         .eq("canal", "web")
@@ -546,63 +563,41 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (existingError) return response({ error: "No se pudo iniciar la conversación." }, 500, origin);
+      if (existingError) return response({ error: "No se pudo iniciar la conversación." }, 503, origin);
 
-      if (p?.nueva_conversacion === true && existing) {
-        if (existing.pending_factura != null) {
-          return response({
-            error: "Tenés un borrador pendiente. Abrilo desde Borradores antes de iniciar otra operación.",
-            code: "draft_pending",
-          }, 409, origin);
-        }
-        const closed = await admin.from("conversaciones")
-          .update({ estado: "cerrada" })
-          .eq("id", existing.id)
-          .eq("emisor_id", emisorId)
-          .eq("estado", "abierta");
-        if (closed.error) return response({ error: "No se pudo cerrar la operación anterior." }, 500, origin);
-      } else if (existing) {
-        conv = existing;
+      // The interaction UUID deterministically identifies the candidate conversation.
+      // Concurrent first deliveries of the same interaction therefore hash identically.
+      const expectedConversationId = existing?.id ?? interactionId;
+      const payloadHash = await sha256Hex(JSON.stringify({
+        user_id: auth.user.id,
+        emisor_id: emisorId,
+        conversacion_id: expectedConversationId,
+        conversacion_solicitada: requestedConversationId,
+        mensaje: message,
+        nueva_conversacion: p?.nueva_conversacion === true,
+      }));
+      claim = await admin.rpc("resolve_web_conversation_and_claim", {
+        p_emisor_id: emisorId,
+        p_user_id: auth.user.id,
+        p_expected_conversation_id: expectedConversationId,
+        p_interaction_id: interactionId,
+        p_payload_hash: payloadHash,
+        p_lease_token: leaseToken,
+        p_start_new: p?.nueva_conversacion === true,
+      });
+      if (claim.data?.status === "draft_pending") {
+        return response({
+          error: "Tenés un borrador pendiente. Abrilo desde Borradores antes de iniciar otra operación.",
+          code: "draft_pending",
+        }, 409, origin);
       }
-
-      if (!conv) {
-        const created = await admin.from("conversaciones")
-          .insert({ emisor_id: emisorId, telefono: tel, canal: "web", estado: "abierta" })
-          .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
-          .single();
-        if (created.error || !created.data) {
-          // Another request may have opened the conversation concurrently.
-          const { data: concurrent, error: concurrentError } = await admin.from("conversaciones")
-            .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta")
-            .eq("emisor_id", emisorId)
-            .eq("telefono", tel)
-            .eq("canal", "web")
-            .eq("estado", "abierta")
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (concurrentError || !concurrent) {
-            console.error("chat-api create conversation", (created.error?.message ?? "empty insert response").slice(0, 180));
-            return response({ error: "No se pudo iniciar la conversación." }, 500, origin);
-          }
-          conv = concurrent;
-        } else {
-          conv = created.data;
-        }
+      if (!claim.error && typeof claim.data?.conversation_id === "string") {
+        conversationId = claim.data.conversation_id;
       }
     }
 
-    const payloadHash = await sha256Hex(JSON.stringify({ user_id: auth.user.id, emisor_id: emisorId, conversacion_id: conv.id, mensaje: message }));
-    const leaseToken = crypto.randomUUID();
-    const claim = await admin.rpc("claim_chat_interaction", {
-      p_conversation_id: conv.id,
-      p_emisor_id: emisorId,
-      p_interaction_id: interactionId,
-      p_payload_hash: payloadHash,
-      p_lease_token: leaseToken,
-    });
     if (claim.error || !claim.data || typeof claim.data.status !== "string") {
-      console.error("chat-api claim_chat_interaction", "conv=" + conv.id, (claim.error?.message ?? "invalid claim response").slice(0, 180));
+      console.error("chat-api conversation claim", (claim.error?.message ?? "invalid claim response").slice(0, 180));
       return response({ error: "No se pudo asegurar la recepción del mensaje. Podés reintentar con el mismo mensaje." }, 503, origin);
     }
     if (claim.data.status === "completed") {
@@ -620,6 +615,26 @@ Deno.serve(async (req: Request) => {
     if (claim.data.status !== "claimed") {
       return response({ error: "No se pudo reservar el procesamiento del mensaje." }, 503, origin);
     }
+
+    if (!conv) {
+      const { data, error } = await admin.from("conversaciones")
+        .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta,estado")
+        .eq("id", conversationId)
+        .eq("emisor_id", emisorId)
+        .eq("telefono", "web:" + auth.user.id)
+        .eq("canal", "web")
+        .maybeSingle();
+      if (error || !data) {
+        await admin.rpc("release_chat_interaction", {
+          p_conversation_id: conversationId,
+          p_interaction_id: interactionId,
+          p_lease_token: leaseToken,
+        });
+        return response({ error: "No se pudo recuperar la conversación reservada." }, 503, origin);
+      }
+      conv = data;
+    }
+
     activeInteraction = { conversationId: conv.id, interactionId, leaseToken };
     const releaseInteraction = async () => {
       if (!activeInteraction) return;
