@@ -29,6 +29,10 @@ export function camposFaltantesUnicos(value: unknown): string[] {
   for (const campo of campos) {
     const key = normalizarClave(campo);
 
+    // Son metadatos internos del comprobante; no se solicitan como datos al usuario.
+    if (key === "tipo de comprobante" || key === "tipo comprobante" ||
+        key === "tipo de operacion" || key === "tipo operacion") continue;
+
     // CUIT y DNI son alternativas de identificación, no dos requisitos.
     if (hayCuit && (
       key === "receptor dni" || key === "dni" || key.includes("dni del receptor") ||
