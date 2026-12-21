@@ -1,13 +1,17 @@
 # Idempotencia durable de mensajes de Facturapp
 
+> Estado de esta revisión: cambios de cliente y hash del servidor versionados en la rama de trabajo. No se desplegaron a Supabase ni a producción.
+
 ## Objetivo
 
 Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble clic, reintento por timeout o pérdida de la respuesta HTTP. No es una autorización de emisión: el chat sigue preparando borradores y la emisión ante ARCA continúa deshabilitada.
 
 ## Implementación desplegada y verificada
 
-- El navegador genera un UUID por envío y lo conserva en memoria y en `sessionStorage` mientras la respuesta sea incierta. En `sessionStorage` guarda solo el UUID y una huella SHA-256 del contexto (emisor, indicador de conversación nueva y mensaje); no guarda el texto ni datos fiscales. Si el usuario reenvía el mismo texto en la misma pestaña, incluso después de recargar, reutiliza esa clave.
-- La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario, emisor, conversación y mensaje.
+- Cada envío deliberado genera un UUID nuevo. La clave nunca se deduce solo del texto: dos mensajes iguales enviados por separado son dos operaciones distintas.
+- Si el resultado es incierto (red, 202 en procesamiento, 429 o 5xx), el cliente conserva el intento exacto y ofrece dos acciones explícitas: reintentar ese mismo intento o enviar como nuevo con un UUID distinto. No reutiliza automáticamente una clave por coincidencia de contenido.
+- El intento pendiente se guarda en `sessionStorage`, con usuario, emisor, UUID, texto original, conversación y bandera de nueva conversación. Esto permite reintentar tras recargar; el texto puede contener datos fiscales, por lo que se elimina al completar, ante un rechazo HTTP definitivo, al cerrar sesión o al descartar el intento. Si el almacenamiento no está disponible, el reintento solo se conserva en memoria.
+- La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario autenticado, emisor, conversación resuelta, mensaje y bandera `nueva_conversacion`. Un UUID con cualquiera de esos datos distintos produce conflicto.
 - Antes de llamar al modelo, solicita una reserva transaccional en `claim_chat_interaction`.
 - La clave es globalmente única. Si el primer intento creó una conversación pero la respuesta se perdió, la función encuentra la interacción y vuelve a esa conversación.
 - Una interacción completada devuelve la respuesta previamente guardada, sin volver a llamar al modelo ni insertar mensajes, incluso si la conversación fue cerrada después de completarse. Las interacciones aún no completadas requieren que la conversación siga abierta.
@@ -66,11 +70,14 @@ La organización sigue en plan Free y no se creó una rama remota de Supabase ni
 
 ## Límites conocidos antes de producción
 
-- La clave pendiente se conserva en `sessionStorage` de la pestaña y sobrevive a una recarga, pero no al cierre definitivo de la pestaña/navegador ni a otro dispositivo. Si el usuario reenvía un mensaje distinto, la clave pendiente anterior se reemplaza. El backend sigue siendo la autoridad de idempotencia.
+- `sessionStorage` es accesible a JavaScript del mismo origen y contiene temporalmente el texto original, que puede incluir datos fiscales. Se limpia en los estados definitivos y al cerrar sesión; debe revisarse frente al modelo de amenazas XSS antes de producción.
+- Duplicar una pestaña puede copiar el intento pendiente. Ambas pestañas podrían reintentar el mismo UUID, pero el servidor debe devolver `processing` o la respuesta ya completada sin volver a procesarlo. La interfaz puede quedar temporalmente desincronizada entre pestañas.
+- El intento sobrevive a una recarga, pero no al cierre definitivo de la pestaña ni a otro dispositivo. Si `sessionStorage` no está disponible, se conserva solo en memoria.
+- No hay adjuntos en el contrato actual. Si se incorporan, deben formar parte del payload canónico y de su hash.
 - La retención de interacciones completadas debe definirse antes de producción. No eliminar registros mientras puedan existir reintentos válidos.
 - La ventana de lease de 90 segundos debe superar el timeout máximo real de Gemini y ser ajustada con métricas.
 - Este diseño cubre turnos de chat; no reemplaza la tabla durable de operaciones de emisión, reservas de numeración ni reconciliación con ARCA.
 
 ## Estado operativo
 
-La idempotencia de chat está aplicada en Supabase y desplegada en `chat-api` v43. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.
+La versión previamente desplegada de `chat-api` no incluye todavía el nuevo hash con `nueva_conversacion`. Este cambio permanece en la rama y requiere revisión, pruebas finales y despliegue coordinado antes de considerarse activo. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.
