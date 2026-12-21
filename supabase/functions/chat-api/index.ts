@@ -147,7 +147,7 @@ function condicionFiscalConocidaExplicita(mensaje: string): boolean {
   return /\b(responsable inscripto|monotributista|consumidor final|exento|no alcanzado)\b/i.test(mensaje);
 }
 
-function draftProblems(x: any, emisor: any): string[] {
+function draftProblems(x: any, emisor: any, recipientContext = ""): string[] {
   if (!["emitir_factura", "info_faltante"].includes(x.accion)) return [];
   const p: string[] = [];
   if (!x.tipo_operacion) p.push("tipo de operación");
@@ -172,7 +172,10 @@ function draftProblems(x: any, emisor: any): string[] {
     }
   }
 
-  const receptorPersonaJuridica = esPersonaJuridica("", x.receptor?.razon_social);
+  // Use the full user/history context as well as the legal name. A legal entity
+  // explicitly identified as such must not bypass the CUIT/IVA checks merely
+  // because its display name lacks an SRL/SA/SAS suffix.
+  const receptorPersonaJuridica = esPersonaJuridica(recipientContext, x.receptor?.razon_social);
   const receptorEsConsumidorFinal = norm(x.receptor.condicion_iva).includes("consumidor final") || norm(x.receptor.razon_social).includes("consumidor final");
   const requiereIdentificacionConsumidorFinal = receptorEsConsumidorFinal && (x.importe_total ?? 0) >= 10_000_000;
   if (receptorPersonaJuridica) {
@@ -753,7 +756,7 @@ Deno.serve(async (req: Request) => {
       result.alicuota_iva = 0;
     }
 
-    const problems = draftProblems(result, emisor);
+    const problems = draftProblems(result, emisor, history + " " + message);
     if (problems.length) {
       result = {
         ...result,
