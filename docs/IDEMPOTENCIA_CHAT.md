@@ -6,7 +6,7 @@
 
 Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble clic, reintento por timeout o pérdida de la respuesta HTTP. No es una autorización de emisión: el chat sigue preparando borradores y la emisión ante ARCA continúa deshabilitada.
 
-## Implementación desplegada y verificada
+## Contrato implementado en la rama y validación
 
 - Cada envío deliberado genera un UUID nuevo. La clave nunca se deduce solo del texto: dos mensajes iguales enviados por separado son dos operaciones distintas.
 - Si el resultado es incierto (red, 202 en procesamiento, 429 o 5xx), el cliente conserva el intento exacto y ofrece dos acciones explícitas: reintentar ese mismo intento o enviar como nuevo con un UUID distinto. No reutiliza automáticamente una clave por coincidencia de contenido.
