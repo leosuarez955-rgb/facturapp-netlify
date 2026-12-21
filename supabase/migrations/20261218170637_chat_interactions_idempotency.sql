@@ -151,6 +151,7 @@ begin
 end;
 $function$;
 
+-- Validate all completion credentials, then lock the open conversation before persisting.
 create or replace function public.complete_chat_interaction(
   p_conversation_id uuid,
   p_emisor_id uuid,
