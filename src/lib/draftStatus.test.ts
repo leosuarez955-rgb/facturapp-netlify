@@ -47,7 +47,17 @@ describe("deduplicación semántica de campos faltantes", () => {
       "Condición frente al IVA del receptor",
       "Descripción concreta del servicio o bien",
       "Importe total",
-      "Tipo de comprobante",
+    ]);
+  });
+
+  it("no presenta el tipo de comprobante ni la operación como datos que deba completar el usuario", () => {
+    expect(camposFaltantesUnicos([
+      "tipo_comprobante", "tipo de comprobante", "tipo_operacion", "tipo de operación",
+      "receptor.cuit", "concepto", "importe_total",
+    ])).toEqual([
+      "CUIT del receptor",
+      "Descripción concreta del servicio o bien",
+      "Importe total",
     ]);
   });
 
