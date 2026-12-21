@@ -181,6 +181,18 @@ begin
     raise exception 'invalid interaction payload';
   end if;
 
+  perform 1
+  from public.conversaciones
+  where id = p_conversation_id
+    and emisor_id = p_emisor_id
+    and canal = 'web'
+    and estado = 'abierta'
+  for update;
+
+  if not found then
+    raise exception 'conversation not found or not open';
+  end if;
+
   select * into v_interaction
   from public.chat_interactions
   where conversation_id = p_conversation_id
