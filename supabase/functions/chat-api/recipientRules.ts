@@ -44,3 +44,25 @@ export function normalizarTipoComprobanteFactura(
     ? tipoSugerido
     : null;
 }
+
+/**
+ * Normalize only common CUIT presentation separators. Unexpected characters
+ * remain so they fail validation instead of being silently discarded.
+ */
+export function normalizarCuit(cuitRaw: unknown): string {
+  return Array.from(String(cuitRaw ?? "").trim())
+    .filter((character) => character.trim() !== "" && character !== "." && character !== "-")
+    .join("");
+}
+
+export function validarCuitModulo11(cuitRaw: unknown): boolean {
+  const cuit = normalizarCuit(cuitRaw);
+  if (!/^[0-9]{11}$/.test(cuit)) return false;
+
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const sum = weights.reduce((total, weight, index) => total + Number(cuit[index]) * weight, 0);
+  const remainder = 11 - (sum % 11);
+  const expectedDigit = remainder === 11 ? 0 : remainder === 10 ? 9 : remainder;
+
+  return expectedDigit === Number(cuit[10]);
+}
