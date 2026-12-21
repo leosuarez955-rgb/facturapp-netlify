@@ -28,7 +28,10 @@ insert into public.emisores (id, owner_user_id) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222');
 
--- Reproduce Supabase's permissive defaults so these migrations prove they remove inherited grants.
+-- Reproduce permissive global and schema-specific defaults. PostgreSQL combines both ACLs.
+alter default privileges grant all on tables to anon, authenticated, service_role;
+alter default privileges grant all on sequences to anon, authenticated, service_role;
+alter default privileges grant execute on functions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
