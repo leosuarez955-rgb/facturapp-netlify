@@ -150,13 +150,6 @@ function validResult(x: any): boolean {
 const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const oneLine = (s: unknown, max = 160) => String(s ?? "").replace(/[\r\n]+/g, " ").slice(0, max);
 
-function esPersonaJuridica(contexto: string, razonSocial: unknown): boolean {
-  const contextoNormalizado = norm(contexto);
-  const nombreNormalizado = norm(razonSocial);
-  return /persona juridica|sociedad de responsabilidad limitada/.test(contextoNormalizado) ||
-    /\b(srl|s\.r\.l\.|sa|s\.a\.|sas|s\.a\.s\.|sca|s\.c\.a\.)\b/.test(nombreNormalizado);
-}
-
 function condicionFiscalPendienteExplicita(mensaje: string): boolean {
   return /condicion(?: frente al iva| fiscal)?\s*[:\-]\s*(?:no informad[oa]|pendiente(?: de informar)?|sin informar|desconocid[oa])/i.test(mensaje);
 }
