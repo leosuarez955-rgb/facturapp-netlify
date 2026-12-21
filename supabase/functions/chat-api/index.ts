@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { esPersonaJuridica, normalizarTipoComprobanteFactura } from "./recipientRules.ts";
+import { esPersonaJuridica, normalizarTipoComprobanteFactura, normalizarCuit, validarCuitModulo11 } from "./recipientRules.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -105,17 +105,6 @@ function nullableNumber(v: unknown, min = 0, max = 1_000_000_000): boolean {
   return v === null || (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max);
 }
 
-function validarCuitModulo11(cuitRaw: string): boolean {
-  const cuit = String(cuitRaw || "").replace(/\D/g, "");
-  if (cuit.length !== 11) return false;
-  const mult = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  let suma = 0;
-  for (let i = 0; i < 10; i++) suma += Number(cuit[i]) * mult[i];
-  const resto = suma % 11;
-  const digito = resto === 0 ? 0 : resto === 1 ? 9 : 11 - resto;
-  return Number(cuit[10]) === digito;
-}
-
 function validResult(x: any): boolean {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   if (!["emitir_factura", "info_faltante", "consulta", "otra_operacion"].includes(x.accion)) return false;
@@ -167,7 +156,7 @@ function draftProblems(x: any, emisor: any): string[] {
   if (x.importe_neto === null || x.importe_total === null || x.importe_total <= 0) p.push("importes");
 
   if (x.receptor?.cuit) {
-    const cuitDigits = String(x.receptor.cuit).replace(/\D/g, "");
+    const cuitDigits = normalizarCuit(x.receptor.cuit);
     if (!validarCuitModulo11(cuitDigits)) {
       p.push("CUIT del receptor inválido (revisá los 11 dígitos y el dígito verificador)");
     } else {
