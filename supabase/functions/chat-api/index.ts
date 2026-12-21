@@ -567,7 +567,7 @@ Deno.serve(async (req: Request) => {
 
       // The interaction UUID deterministically identifies the candidate conversation.
       // Concurrent first deliveries of the same interaction therefore hash identically.
-      const expectedConversationId = existing?.id ?? interactionId;
+      const expectedConversationId = p?.nueva_conversacion === true ? interactionId : (existing?.id ?? interactionId);
       const payloadHash = await sha256Hex(JSON.stringify({
         user_id: auth.user.id,
         emisor_id: emisorId,
