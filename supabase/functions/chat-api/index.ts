@@ -764,6 +764,17 @@ Deno.serve(async (req: Request) => {
       result.alicuota_iva = 0;
     }
 
+    // El tipo C se determina por la condición fiscal del emisor; no se pide al usuario.
+    // Monotributistas y sujetos exentos no deben depender de una inferencia del modelo.
+    const condicionEmisorParaTipo = norm(emisor.condicion_iva);
+    if (
+      result.tipo_operacion === "factura" &&
+      !result.tipo_comprobante &&
+      (condicionEmisorParaTipo.includes("monotribut") || condicionEmisorParaTipo.includes("exent"))
+    ) {
+      result.tipo_comprobante = "C";
+    }
+
     const problems = draftProblems(result, emisor);
     if (problems.length) {
       result = {
