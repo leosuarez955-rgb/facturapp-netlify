@@ -2,38 +2,37 @@
 
 ## Riesgo corregido
 
-Antes, `src/lib/supabase.ts` usaba la URL del proyecto de producción como fallback cuando faltaba `VITE_SUPABASE_URL`, y `src/lib/chat.ts` fijaba directamente la URL de la Edge Function `chat-api` de producción. Un Deploy Preview podía terminar apuntando al backend compartido aunque no tuviera una configuración de preview explícita.
+Antes, el frontend podía usar variables globales de producción en un Deploy Preview. Aunque el guard de runtime bloqueaba el proyecto de producción en hosts no productivos, la configuración de variables debía separar los entornos sin tocar los valores productivos.
 
-## Comportamiento nuevo
+## Comportamiento
 
-`src/lib/runtimeConfig.ts` aplica estas reglas antes de crear el cliente Supabase:
+- El hostname exacto `factur4pp.netlify.app` lee únicamente `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+- Cualquier otro hostname lee únicamente `VITE_SUPABASE_PREVIEW_URL` y `VITE_SUPABASE_PREVIEW_ANON_KEY`.
+- Las variables PREVIEW deben existir solo en el contexto Netlify **Deploy Preview**.
+- No hay fallback entre los dos pares de variables.
+- `resolveBackendConfig` rechaza el proyecto Supabase de producción en cualquier hostname distinto del dominio exacto de producción.
+- Si faltan variables de preview, la URL efectiva es `https://configuration-required.invalid`, `CHAT_API_URL` queda vacío y las solicitudes se bloquean antes de enviar datos.
+- La URL de `chat-api` se deriva del proyecto Supabase validado; no existe un endpoint de producción hardcodeado.
+- La service-role key nunca debe configurarse en variables `VITE_*` ni en el frontend.
 
-- El proyecto de producción `vjotksbiyfeuwgntxsww` solo se acepta desde el hostname exacto `factur4pp.netlify.app`.
-- Cualquier otro hostname (Deploy Preview, localhost u otro dominio) rechaza ese proyecto de producción.
-- Un preview solo queda habilitado si recibe URL y anon key de un proyecto Supabase distinto.
-- Si falta configuración, la URL efectiva se reemplaza por `https://configuration-required.invalid`, `CHAT_API_URL` queda vacío y la interfaz muestra un bloqueo explícito.
-- La URL de `chat-api` se deriva del mismo proyecto Supabase validado; ya no existe un endpoint de producción hardcodeado en `chat.ts`.
-- El guard de `post()` impide enviar mensajes si la configuración no está validada.
+## Variables de Netlify
 
-La función pura `resolveBackendConfig` tiene pruebas para producción exacta, preview con credenciales de producción, preview con proyecto aislado, ausencia de configuración, localhost y URLs/keys inválidas.
-
-## Configuración necesaria en Netlify
-
-**Production context**
+**Production context (ya existentes; no modificar):**
 - `VITE_SUPABASE_URL=https://vjotksbiyfeuwgntxsww.supabase.co`
-- `VITE_SUPABASE_ANON_KEY`: anon key del proyecto de producción.
+- `VITE_SUPABASE_ANON_KEY`: clave pública del proyecto de producción.
 
-**Deploy Preview context**
-- `VITE_SUPABASE_URL`: URL de un proyecto Supabase separado, de pruebas.
-- `VITE_SUPABASE_ANON_KEY`: anon key de ese proyecto separado.
-- Desplegar allí las Edge Functions y migraciones necesarias usando datos ficticios.
+**Deploy Preview context (variables nuevas y separadas):**
+- `VITE_SUPABASE_PREVIEW_URL=https://mqnsrtbqdeglikzkujho.supabase.co`
+- `VITE_SUPABASE_PREVIEW_ANON_KEY`: clave pública del proyecto Supabase staging.
 
-No configurar la service-role key en variables `VITE_*` ni en el frontend. No copiar la URL/anon key de producción al contexto Deploy Preview.
+Las variables PREVIEW se consumen durante el build, por eso su scope de Netlify debe incluir **Builds**. No deben tener contexto Production ni All.
 
-Si el contexto Deploy Preview hereda por error las variables de producción, el código bloquea el backend en runtime; el preview mostrará el aviso y no podrá iniciar sesión ni leer/escribir datos.
+## Estado del staging
+
+El proyecto Supabase staging tiene el esquema base parcial, pero aún no cuenta con Edge Functions, secretos ni validación completa de contratos. Configurar estas variables no significa que el preview esté listo para iniciar sesión o ejecutar operaciones.
+
+El preview anterior a este aislamiento debe seguir considerándose inseguro y no debe usarse con datos reales.
 
 ## Límites
 
-- Esta corrección no cambia variables de Netlify ni crea un proyecto Supabase de staging.
-- El preview publicado antes de esta corrección debe considerarse potencialmente conectado a producción y no debe usarse con datos reales.
-- La producción actual no se modifica hasta una futura integración y despliegue coordinado.
+Esta configuración no cambia las variables productivas, no modifica `main`, no fusiona PRs, no despliega producción y no activa emisión ARCA.
