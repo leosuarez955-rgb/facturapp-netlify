@@ -18,6 +18,7 @@ const runtimeConfig = resolveBackendConfig({
 
 export const configReady = runtimeConfig.configReady;
 export const CHAT_API_URL = runtimeConfig.chatApiUrl;
+export const SUPABASE_PUBLIC_KEY = runtimeConfig.anonKey;
 
 export const supabase = createClient(
   runtimeConfig.supabaseUrl,
