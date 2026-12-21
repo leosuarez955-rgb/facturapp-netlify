@@ -33,17 +33,20 @@ function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
-async function hashInteractionRequest(value: string): Promise<string> {
-  try {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  } catch {
-    // If Web Crypto is unavailable, keep sending functional without session persistence.
-    return "";
-  }
-}
+type PendingChatAttempt = {
+  interactionId: string;
+  message: string;
+  emisorId: string;
+  userId: string;
+  conversationId: string | null;
+  startNewConversation: boolean;
+};
 
 const INTERACTION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function pendingAttemptStorageKey(userId: string, emisorId: string): string {
+  return `facturapp:pending-attempt:v2:${userId}:${emisorId}`;
+}
 
 function App() {
   const [sessionReady, setSessionReady] = useState(false);
@@ -56,6 +59,7 @@ function App() {
   const [forceNewConversation, setForceNewConversation] = useState(false);
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
+  const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
   const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores" | "clientes">("asistente");
   const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
@@ -70,21 +74,44 @@ function App() {
   const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
   const deletingDraftRef = useRef(false);
   const [draftsReload, setDraftsReload] = useState(0);
-  const pendingInteractionRef = useRef<Map<string, { id: string; startNewConversation: boolean }>>(new Map());
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const skipNextConversationRestoreRef = useRef(false);
 
   function clearPendingInteraction(forEmisorId = emisorId) {
-    pendingInteractionRef.current.clear();
-    if (!forEmisorId) return;
+    setPendingRetry(null);
+    if (!forEmisorId || !session?.user.id) return;
     try {
+      sessionStorage.removeItem(pendingAttemptStorageKey(session.user.id, forEmisorId));
       sessionStorage.removeItem(`facturapp:pending-interactions:${forEmisorId}`);
       sessionStorage.removeItem(`facturapp:pending-interaction:${forEmisorId}`);
     } catch {
-      // Storage may be unavailable; clearing the in-memory keys is still useful.
+      // Storage may be unavailable; the server-side idempotency key remains authoritative.
     }
   }
+
+  useEffect(() => {
+    if (!session?.user.id || !emisorId) {
+      setPendingRetry(null);
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem(pendingAttemptStorageKey(session.user.id, emisorId));
+      const value = raw ? JSON.parse(raw) as Partial<PendingChatAttempt> : null;
+      if (value && value.userId === session.user.id && value.emisorId === emisorId &&
+          typeof value.interactionId === "string" && INTERACTION_UUID_RE.test(value.interactionId) &&
+          typeof value.message === "string" && value.message.length > 0 &&
+          (value.conversationId === null || typeof value.conversationId === "string") &&
+          typeof value.startNewConversation === "boolean") {
+        setPendingRetry(value as PendingChatAttempt);
+        setDraft((current) => current || value.message!);
+      } else {
+        setPendingRetry(null);
+      }
+    } catch {
+      setPendingRetry(null);
+    }
+  }, [session?.user.id, emisorId]);
 
   useEffect(() => {
     let active = true;
@@ -217,75 +244,57 @@ function App() {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
   }, [lines, sending]);
 
-  async function send(textOverride?: string, startNewConversation = false) {
+  async function send(textOverride?: string, startNewConversation = false, retryAttempt?: PendingChatAttempt) {
     const message = (textOverride ?? draft).trim();
-    if (!message || !emisorId || sendingRef.current) return;
-    const isStartingNewConversation = forceNewConversation || startNewConversation;
+    if (!message || !emisorId || !session?.user.id || sendingRef.current) return;
+    if (pendingRetry && !retryAttempt) {
+      setScreenError("Hay un intento cuyo resultado no se pudo confirmar. Elegí Reintentar o Enviar como nuevo.");
+      return;
+    }
+
+    const isStartingNewConversation = retryAttempt?.startNewConversation ?? (forceNewConversation || startNewConversation);
+    const attempt: PendingChatAttempt = retryAttempt ?? {
+      interactionId: crypto.randomUUID(),
+      message,
+      emisorId,
+      userId: session.user.id,
+      conversationId: isStartingNewConversation ? null : (conversationId ?? null),
+      startNewConversation: isStartingNewConversation,
+    };
+    if (attempt.message !== message || attempt.emisorId !== emisorId || attempt.userId !== session.user.id) {
+      setScreenError("El intento pendiente no coincide con la sesión o el mensaje actual. Enviá como nuevo si querés iniciar otra operación.");
+      return;
+    }
+
+    // Lock synchronously before any asynchronous work; persist the exact request before fetch.
     sendingRef.current = true;
     setDraft("");
     setSending(true);
     setScreenError("");
-    const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
-    setLines((prev) => [...prev, userLine]);
-    // Persist only request fingerprints, UUIDs and retry mode; never message text.
-    const requestKey = JSON.stringify([emisorId, message]);
-    const fingerprint = await hashInteractionRequest(requestKey);
-    const storageKey = `facturapp:pending-interactions:${emisorId}`;
-    let storedInteractions: Record<string, { id: string; startNewConversation: boolean }> = {};
+    setPendingRetry(attempt);
     try {
-      const raw = sessionStorage.getItem(storageKey);
-      const parsed = raw ? JSON.parse(raw) as Record<string, unknown> : null;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        storedInteractions = Object.fromEntries(
-          Object.entries(parsed).filter(([key, value]) => {
-            if (!/^[0-9a-f]{64}$/.test(key) || !value || typeof value !== "object") return false;
-            const item = value as Record<string, unknown>;
-            return typeof item.id === "string" && INTERACTION_UUID_RE.test(item.id) && typeof item.startNewConversation === "boolean";
-          }).map(([key, value]) => [key, value as { id: string; startNewConversation: boolean }])
-        );
-      }
+      sessionStorage.setItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId), JSON.stringify(attempt));
     } catch {
-      // Storage may be unavailable; in-memory idempotency still applies.
+      // In-memory retry remains available; a reload may require the user to start a new operation.
     }
-    const pending = pendingInteractionRef.current.get(requestKey)
-      ?? (fingerprint ? storedInteractions[fingerprint] : undefined);
-    const interactionId = pending?.id ?? crypto.randomUUID();
-    const shouldStartNewConversation = pending?.startNewConversation ?? isStartingNewConversation;
-    pendingInteractionRef.current.set(requestKey, { id: interactionId, startNewConversation: shouldStartNewConversation });
-    while (pendingInteractionRef.current.size > 10) {
-      const oldestKey = pendingInteractionRef.current.keys().next().value;
-      if (oldestKey === undefined) break;
-      pendingInteractionRef.current.delete(oldestKey);
-    }
-    if (fingerprint) {
-      storedInteractions[fingerprint] = { id: interactionId, startNewConversation: shouldStartNewConversation };
-      const entries = Object.entries(storedInteractions);
-      if (entries.length > 10) storedInteractions = Object.fromEntries(entries.slice(-10));
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(storedInteractions));
-      } catch {
-        // Storage may be unavailable; do not block sending the message.
-      }
-    }
+    if (!retryAttempt) setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "user", text: message }]);
+
     try {
-      const result = await enviarMensaje(emisorId, message, interactionId, shouldStartNewConversation ? undefined : conversationId, shouldStartNewConversation);
-      pendingInteractionRef.current.delete(requestKey);
-      if (fingerprint) {
-        try {
-          const raw = sessionStorage.getItem(storageKey);
-          const stored = raw ? JSON.parse(raw) as Record<string, unknown> : null;
-          const item = stored?.[fingerprint] as Record<string, unknown> | undefined;
-          if (item?.id === interactionId) {
-            delete stored![fingerprint];
-            if (Object.keys(stored!).length) sessionStorage.setItem(storageKey, JSON.stringify(stored));
-            else sessionStorage.removeItem(storageKey);
-          }
-        } catch {
-          // A stale storage entry is harmless; the backend remains idempotent.
-        }
+      const result = await enviarMensaje(
+        attempt.emisorId,
+        attempt.message,
+        attempt.interactionId,
+        attempt.conversationId ?? undefined,
+        attempt.startNewConversation
+      );
+      setPendingRetry(null);
+      try {
+        sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
+      } catch {
+        // A stale local copy cannot override the completed server result.
       }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
-      if (shouldStartNewConversation) skipNextConversationRestoreRef.current = true;
+      if (attempt.startNewConversation) skipNextConversationRestoreRef.current = true;
       setForceNewConversation(false);
       const parsed = result.resultado;
       const assistantText = mensajeEstadoBorrador(
@@ -295,8 +304,9 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
-      // Keep the user text and idempotency key available after a temporary failure.
-      setDraft(message);
+      // Preserve the exact original payload and UUID. Never infer a retry from matching text.
+      setPendingRetry(attempt);
+      setDraft(attempt.message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
       sendingRef.current = false;
@@ -624,6 +634,10 @@ function App() {
             className="composer"
             onSubmit={(e) => {
               e.preventDefault();
+              if (pendingRetry) {
+                setScreenError("Hay un intento pendiente. Elegí Reintentar o Enviar como nuevo.");
+                return;
+              }
               void send();
             }}
           >
@@ -650,6 +664,24 @@ function App() {
               <Send size={17} />
             </button>
           </form>
+          {pendingRetry && (
+            <div className="pending-retry" role="status">
+              <p>El resultado del último envío es incierto. No se enviará automáticamente otra vez.</p>
+              <div className="composer-actions">
+                <button type="button" className="outline-btn" disabled={sending} onClick={() => void send(pendingRetry.message, pendingRetry.startNewConversation, pendingRetry)}>
+                  Reintentar el mismo intento
+                </button>
+                <button type="button" className="primary-btn" disabled={sending || !draft.trim()} onClick={() => {
+                  const nextMessage = draft.trim();
+                  clearPendingInteraction();
+                  setScreenError("");
+                  void send(nextMessage);
+                }}>
+                  Enviar como nuevo
+                </button>
+              </div>
+            </div>
+          )}
 
           <p className="disclaimer">
             <ShieldCheck size={14} /> Prototipo: solo prepara borradores. No autoriza ni emite comprobantes ante ARCA.
