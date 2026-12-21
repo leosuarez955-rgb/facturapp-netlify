@@ -88,6 +88,19 @@ begin
      or v_result->>'conversation_id' <> '44444444-4444-4444-8444-444444444444' then
     raise exception 'initial web conversation was not created and claimed atomically: %', v_result;
   end if;
+  -- A different operation cannot close a conversation while its first turn is processing.
+  v_result := public.resolve_web_conversation_and_claim(
+    '11111111-1111-4111-8111-111111111111',
+    '99999999-9999-4999-8999-999999999999',
+    '77777777-7777-4777-8777-777777777777',
+    'aaaaaaaa-0000-4000-8000-000000000014',
+    repeat('1', 64), v_new_token, true
+  );
+  if v_result->>'status' <> 'busy'
+     or (select estado from public.conversaciones where id='44444444-4444-4444-8444-444444444444') <> 'abierta'
+     or exists(select 1 from public.conversaciones where id='77777777-7777-4777-8777-777777777777') then
+    raise exception 'active interaction did not block conversation replacement: %', v_result;
+  end if;
   perform public.release_chat_interaction('44444444-4444-4444-8444-444444444444','aaaaaaaa-0000-4000-8000-000000000010',v_token);
 
   -- Replacement closes the prior conversation only when the new claim succeeds.
