@@ -174,18 +174,11 @@ begin
   if p_user_content is null or pg_catalog.length(p_user_content) > 4000
      or p_assistant_content is null or pg_catalog.length(p_assistant_content) > 2000
      or p_payload_hash is null
-     or p_payload_hash !~ '^[0-9a-f]{64}
-
-  perform 1
-  from public.conversaciones
-  where id = p_conversation_id
-    and emisor_id = p_emisor_id
-    and canal = 'web'
-    and estado = 'abierta'
-  for update;
-
-  if not found then
-    raise exception 'conversation not found or not open';
+     or pg_catalog.length(p_payload_hash) <> 64
+     or p_payload_hash !~ '^[0-9a-f]{64}'
+     or p_lease_token is null
+     or p_response is null then
+    raise exception 'invalid interaction payload';
   end if;
 
   select * into v_interaction
