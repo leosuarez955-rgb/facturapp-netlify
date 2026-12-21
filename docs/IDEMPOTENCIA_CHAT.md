@@ -73,4 +73,4 @@ La organización sigue en plan Free y no se creó una rama remota de Supabase ni
 
 ## Estado operativo
 
-La idempotencia de chat está aplicada en Supabase y desplegada en `chat-api` v43. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.
+La idempotencia básica de turnos (`claim`/`complete`/`release`) está aplicada en Supabase y desplegada en `chat-api` v43. Sin embargo, el cierre y la creación de conversaciones siguen separados en llamadas REST; la atomicidad nueva todavía no está desplegada y la carrera conocida permanece en producción. La migración `20261222100000_atomic_web_conversation_claim.sql` está versionada en la rama y debe aplicarse antes de actualizar `chat-api`. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.
