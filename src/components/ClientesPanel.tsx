@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert, FilePlus2 } from "lucide-react";
+import { Search, UserPlus, Users, Pencil, Trash2, X, Save, LoaderCircle, CircleAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { normalizarCuit, validarCuit } from "../lib/cuit";
 
 type Cliente = {
   id: string;
@@ -27,21 +28,7 @@ type FormState = {
 
 const emptyForm: FormState = { nombre: "", cuit: "", condicion_iva: "", email: "", telefono: "", notas: "" };
 
-function normalizeCuit(value: string): string {
-  return value.replace(/\D/g, "");
-}
-
-function validCuit(value: string): boolean {
-  const cuit = normalizeCuit(value);
-  if (!/^\d{11}$/.test(cuit)) return false;
-  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  const sum = weights.reduce((total, weight, index) => total + Number(cuit[index]) * weight, 0);
-  const remainder = 11 - (sum % 11);
-  const digit = remainder === 11 ? 0 : remainder === 10 ? 9 : remainder;
-  return digit === Number(cuit[10]);
-}
-
-export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = false }: { emisorId: string; onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
+export function ClientesPanel({ emisorId }: { emisorId: string }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -111,9 +98,9 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
     setError("");
     setNotice("");
     const nombre = form.nombre.trim();
-    const cuit = normalizeCuit(form.cuit);
+    const cuit = normalizarCuit(form.cuit);
     if (!nombre) { setError("Ingresá el nombre o razón social del cliente."); return; }
-    if (cuit && !validCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
+    if (cuit && !validarCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
     setSaving(true);
     const payload = {
       emisor_id: emisorId,
@@ -180,7 +167,7 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
       ) : (
         <div className="clients-list">{filtered.map((client) => <article className="client-card" key={client.id}>
           <div className="client-card-main"><strong>{client.nombre}</strong><span>{client.cuit ? `CUIT ${client.cuit}` : "CUIT no informado"} · {client.condicion_iva || "Condición IVA pendiente"}</span>{(client.email || client.telefono) && <small>{[client.email, client.telefono].filter(Boolean).join(" · ")}</small>}{client.notas && <small>{client.notas}</small>}</div>
-          <div className="client-card-actions"><button type="button" className="text-btn" onClick={() => onUseForInvoice({ nombre: client.nombre, cuit: client.cuit, condicion_iva: client.condicion_iva })} disabled={invoiceDisabled} title={invoiceDisabled ? "Esperá a que termine la respuesta actual" : "Iniciar una factura con los datos de este cliente"}><FilePlus2 size={15} /> Facturar a este cliente</button><button type="button" className="text-btn" onClick={() => startEdit(client)} aria-label={`Editar ${client.nombre}`}><Pencil size={15} /> Editar</button><button type="button" className="text-btn danger-btn" onClick={() => void remove(client)} aria-label={`Eliminar ${client.nombre}`}><Trash2 size={15} /> Eliminar</button></div>
+          <div className="client-card-actions"><button type="button" className="text-btn" onClick={() => startEdit(client)} aria-label={`Editar ${client.nombre}`}><Pencil size={15} /> Editar</button><button type="button" className="text-btn danger-btn" onClick={() => void remove(client)} aria-label={`Eliminar ${client.nombre}`}><Trash2 size={15} /> Eliminar</button></div>
         </article>)}</div>
       )}
     </div>
