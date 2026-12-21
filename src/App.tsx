@@ -225,8 +225,10 @@ function App() {
     setDraft("");
     setSending(true);
     setScreenError("");
-    const userLine: ChatLine = { id: crypto.randomUUID(), role: "us    // Store only request fingerprints and UUIDs, never message text or personal data.
-    // The key deliberately excludes the new-conversation flag so retries survive reloads.
+    const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
+    setLines((prev) => [...prev, userLine]);
+    // Store only request fingerprints and UUIDs, never message text or personal data.
+    // Excluding the conversation-start flag keeps retries stable after a reload.
     const requestKey = JSON.stringify([emisorId, message]);
     const fingerprint = await hashInteractionRequest(requestKey);
     const storageKey = `facturapp:pending-interactions:${emisorId}`;
@@ -267,8 +269,6 @@ function App() {
         // Storage may be unavailable; do not block sending the message.
       }
     }
-torage may be unavailable; do not block sending the message.
-    }
     try {
       const result = await enviarMensaje(emisorId, message, interactionId, startNewConversation ? undefined : conversationId, isStartingNewConversation);
       pendingInteractionRef.current.delete(requestKey);
@@ -299,7 +299,7 @@ torage may be unavailable; do not block sending the message.
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
-      // Keep the user text available after a temporary failure.
+      // Keep the user text and idempotency key available after a temporary failure.
       setDraft(message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
@@ -307,7 +307,6 @@ torage may be unavailable; do not block sending the message.
       setSending(false);
     }
   }
-
   function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
     if (sendingRef.current) {
       setScreenError("Esperá a que termine la respuesta actual antes de iniciar una factura desde la agenda.");
