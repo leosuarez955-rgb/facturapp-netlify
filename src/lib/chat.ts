@@ -1,4 +1,4 @@
-import { CHAT_API_URL, configReady, supabase } from "./supabase";
+import { CHAT_API_URL, configReady, supabase, SUPABASE_PUBLIC_KEY } from "./supabase";
 export { CHAT_API_URL };
 
 export type Emisor = {
@@ -99,7 +99,7 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        apikey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || "",
+        apikey: SUPABASE_PUBLIC_KEY,
         Authorization: `Bearer ${session.access_token}`
       },
       body: JSON.stringify(body)
