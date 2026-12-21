@@ -72,6 +72,10 @@ export async function callGeminiWithRetry(options: RetryOptions): Promise<Gemini
       let data: unknown = null;
       try { data = await response.json(); } catch { /* Non-JSON response */ }
       const requestId = response.headers.get("x-goog-request-id") ?? undefined;
+      console.log("chat-api gemini_result", {
+        model, status: response.status, attempt, elapsedMs: Date.now() - startedAt,
+        requestId, error: response.ok ? undefined : JSON.stringify(data).slice(0, 700),
+      });
       lastResult = { ok: response.ok, status: response.status, data, requestId };
       if (response.ok || !retryableStatuses.has(response.status) || attempt === maxAttempts) return lastResult;
 
