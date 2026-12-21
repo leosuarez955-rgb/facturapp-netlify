@@ -113,7 +113,7 @@ create function public.future_supabase_admin_function_probe()
 returns integer language sql as 'select 1';
 reset role;
 
-do $
+do $supabase_admin_probe$
 begin
   if has_table_privilege('anon','public.future_supabase_admin_table_probe','SELECT')
      or has_table_privilege('authenticated','public.future_supabase_admin_table_probe','SELECT')
@@ -131,7 +131,7 @@ begin
     raise exception 'supabase_admin-created function inherited API-role/PUBLIC EXECUTE';
   end if;
 end;
-$;
+$supabase_admin_probe$;
 
 drop function public.future_supabase_admin_function_probe();
 drop sequence public.future_supabase_admin_sequence_probe;
