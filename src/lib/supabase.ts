@@ -1,11 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
+import { resolveBackendConfig } from "./runtimeConfig";
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const runtimeConfig = resolveBackendConfig({
+  hostname: typeof window !== "undefined" ? window.location.hostname : "",
+  supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
+});
 
-export const configReady = Boolean(url && anonKey && !anonKey.includes("PEGAR_AQUI"));
+export const configReady = runtimeConfig.configReady;
+export const CHAT_API_URL = runtimeConfig.chatApiUrl;
+
 export const supabase = createClient(
-  url || "https://vjotksbiyfeuwgntxsww.supabase.co",
-  anonKey || "missing-public-key",
+  runtimeConfig.supabaseUrl,
+  runtimeConfig.anonKey,
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
 );
