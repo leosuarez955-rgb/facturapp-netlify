@@ -43,7 +43,10 @@ do $privcheck$
 begin
   if has_table_privilege('authenticated', 'public.clientes', 'TRUNCATE')
      or has_table_privilege('authenticated', 'public.clientes', 'REFERENCES')
-     or has_table_privilege('authenticated', 'public.clientes', 'TRIGGER') then
+     or has_table_privilege('authenticated', 'public.clientes', 'TRIGGER')
+     or has_table_privilege('service_role', 'public.clientes', 'TRUNCATE')
+     or has_table_privilege('service_role', 'public.clientes', 'REFERENCES')
+     or has_table_privilege('service_role', 'public.clientes', 'TRIGGER') then
     raise exception 'Authenticated role has an unnecessary table-level privilege on clientes';
   end if;
   if has_table_privilege('anon', 'public.clientes', 'SELECT')
@@ -55,7 +58,11 @@ begin
   if not has_table_privilege('authenticated', 'public.clientes', 'SELECT')
      or not has_table_privilege('authenticated', 'public.clientes', 'INSERT')
      or not has_table_privilege('authenticated', 'public.clientes', 'UPDATE')
-     or not has_table_privilege('authenticated', 'public.clientes', 'DELETE') then
+     or not has_table_privilege('authenticated', 'public.clientes', 'DELETE')
+     or not has_table_privilege('service_role', 'public.clientes', 'SELECT')
+     or not has_table_privilege('service_role', 'public.clientes', 'INSERT')
+     or not has_table_privilege('service_role', 'public.clientes', 'UPDATE')
+     or not has_table_privilege('service_role', 'public.clientes', 'DELETE') then
     raise exception 'Authenticated role is missing a required CRUD privilege on clientes';
   end if;
 end;
