@@ -1,6 +1,5 @@
-import { supabase } from "./supabase";
-
-export const CHAT_API_URL = "https://vjotksbiyfeuwgntxsww.supabase.co/functions/v1/chat-api";
+import { CHAT_API_URL, configReady, supabase } from "./supabase";
+export { CHAT_API_URL };
 
 export type Emisor = {
   id: string;
@@ -89,6 +88,9 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 async function post(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!configReady || !CHAT_API_URL) {
+    throw new Error("Este entorno no tiene un backend Supabase aislado configurado. No se enviaron datos.");
+  }
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !session?.access_token) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
   let response: Response;
