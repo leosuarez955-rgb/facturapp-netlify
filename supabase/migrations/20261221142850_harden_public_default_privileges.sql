@@ -18,6 +18,7 @@ alter default privileges for role postgres in schema public
 alter default privileges for role postgres in schema public
   revoke all privileges on functions from anon, authenticated, service_role, public;
 
--- PostgreSQL grants EXECUTE on new functions to PUBLIC globally by default.
+-- PostgreSQL adds global and schema-specific function ACLs; revoke API-role grants
+-- from both scopes as well as PUBLIC's built-in global EXECUTE grant.
 alter default privileges for role postgres
-  revoke execute on functions from public;
+  revoke execute on functions from anon, authenticated, service_role, public;
