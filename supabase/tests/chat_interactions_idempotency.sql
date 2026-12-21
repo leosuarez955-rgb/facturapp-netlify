@@ -183,6 +183,21 @@ begin
     raise exception 'failed replacement left the previous conversation closed';
   end if;
 
+  -- NULL payload hashes must be rejected explicitly, not by a later NOT NULL constraint.
+  begin
+    perform public.claim_chat_interaction(
+      '22222222-2222-4222-8222-222222222222',
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-0000-4000-8000-000000000099',
+      null::text,
+      v_token
+    );
+    raise exception 'null claim hash unexpectedly accepted';
+  exception when others then
+    if sqlerrm = 'null claim hash unexpectedly accepted' then raise; end if;
+    if sqlerrm <> 'invalid interaction credentials' then raise; end if;
+  end;
+
   -- First request claims its key.
   v_result := public.claim_chat_interaction(
     '22222222-2222-4222-8222-222222222222',
@@ -365,6 +380,30 @@ begin
   if v_result->>'status' <> 'claimed' then
     raise exception 'expected expired same-key interaction to be reclaimed, got %', v_result;
   end if;
+
+  -- NULL credentials must fail closed instead of passing SQL three-valued logic.
+  begin
+    perform public.complete_chat_interaction(
+      '33333333-3333-4333-8333-333333333333',
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-0000-4000-8000-000000000003',
+      null,
+      v_new_token,
+      'message',
+      'response',
+      null,
+      false,
+      v_response
+    );
+    raise exception 'null payload hash unexpectedly accepted';
+  exception when others then
+    if sqlerrm = 'null payload hash unexpectedly accepted' then
+      raise;
+    end if;
+    if sqlerrm <> 'invalid interaction payload' then
+      raise;
+    end if;
+  end;
 
   -- A worker that lost its lease cannot complete or release the new worker's claim.
   begin

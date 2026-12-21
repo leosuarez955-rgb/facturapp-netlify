@@ -65,6 +65,13 @@ export type ConversacionRecuperada = {
   mensajes: MensajeGuardado[];
 };
 
+export class ChatRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ChatRequestError";
+  }
+}
+
 export type RespuestaChat = {
   ok?: boolean;
   conversacion_id?: string;
@@ -108,12 +115,12 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
   const statusOk = response.ok;
   if (!statusOk || !record || typeof record.error === "string") {
     const message = record && typeof record.error === "string" ? record.error : "";
-    if (response.status === 401) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
-    if (response.status === 403) throw new Error(message || "El servicio rechazó la solicitud por permisos o configuración (403). Esto no demuestra por sí solo un problema de CORS.");
-    if (response.status === 404) throw new Error(message || "No se encontró la función solicitada (404). Puede que el backend todavía no tenga esta versión desplegada.");
-    if (response.status === 429) throw new Error(message || "Llegaste al límite temporal. Esperá un minuto.");
-    if (response.status >= 500) throw new Error(message || "El servicio tuvo un problema interno. Intentá nuevamente más tarde.");
-    throw new Error(message || `El servicio respondió con un error (${response.status || "respuesta inválida"}).`);
+    if (response.status === 401) throw new ChatRequestError("Tu sesión venció. Volvé a iniciar sesión.", response.status);
+    if (response.status === 403) throw new ChatRequestError(message || "El servicio rechazó la solicitud por permisos o configuración (403). Esto no demuestra por sí solo un problema de CORS.", response.status);
+    if (response.status === 404) throw new ChatRequestError(message || "No se encontró la función solicitada (404). Puede que el backend todavía no tenga esta versión desplegada.", response.status);
+    if (response.status === 429) throw new ChatRequestError(message || "Llegaste al límite temporal. Esperá un minuto.", response.status);
+    if (response.status >= 500) throw new ChatRequestError(message || "El servicio tuvo un problema interno. Intentá nuevamente más tarde.", response.status);
+    throw new ChatRequestError(message || `El servicio respondió con un error (${response.status || "respuesta inválida"}).`, response.status);
   }
   return record;
 }
@@ -216,6 +223,49 @@ export async function enviarMensaje(
 
 export function textoSeguro(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
+}
+
+const ETIQUETAS_CAMPOS_FALTANTES: Record<string, string> = {
+  "receptor.razon_social": "Nombre o razón social del receptor",
+  "receptor.condicion_iva": "Condición frente al IVA del receptor",
+  "receptor.cuit": "CUIT del receptor",
+  "receptor.dni": "DNI del receptor",
+  "razon_social": "Nombre o razón social",
+  "condicion_iva": "Condición frente al IVA",
+  "cuit": "CUIT",
+  "dni": "DNI",
+  "concepto": "Descripción concreta del servicio o bien",
+  "importes": "Importe total",
+  "importe_total": "Importe total",
+  "importe_neto": "Importe neto",
+  "importe_iva": "Importe de IVA",
+  "tipo_comprobante": "Tipo de comprobante",
+  "tipo_operacion": "Tipo de operación",
+};
+
+export function etiquetaCampoFaltante(value: string): string {
+  const normalized = value.trim();
+  if (!normalized) return "Dato pendiente";
+  const known = ETIQUETAS_CAMPOS_FALTANTES[normalized];
+  if (known) return known;
+
+  const readable = normalized
+    .split(".")
+    .map((part) => part.replace(/_/g, " "))
+    .join(" · ");
+  return readable.charAt(0).toLocaleUpperCase("es-AR") + readable.slice(1);
+}
+
+export function mensajeModoBorrador(value: unknown, fallback = ""): string {
+  return textoSeguro(value, fallback).replace(
+    /\bpara poder emitir (?:una )?(factura|nota de crédito|nota de débito|comprobante)\b/gi,
+    (match, tipo: string) => {
+      const replacement = `para poder preparar el borrador de ${tipo}`;
+      return match[0] === match[0].toUpperCase()
+        ? replacement[0].toUpperCase() + replacement.slice(1)
+        : replacement;
+    }
+  );
 }
 
 export function numeroARS(value: unknown): string {

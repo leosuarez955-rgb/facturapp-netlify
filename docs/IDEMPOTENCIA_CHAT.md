@@ -1,14 +1,20 @@
 # Idempotencia durable de mensajes de Facturapp
 
+> Estado de esta revisión: cambios de cliente y hash del servidor versionados en la rama de trabajo. No se desplegaron a Supabase ni a producción.
+
 ## Objetivo
 
 Evitar que un mismo envío web se procese o guarde dos veces cuando hay doble clic, reintento por timeout o pérdida de la respuesta HTTP. No es una autorización de emisión: el chat sigue preparando borradores y la emisión ante ARCA continúa deshabilitada.
 
-## Implementación desplegada y verificada
+## Contrato implementado en la rama y validación
 
-- El navegador genera un UUID por envío y lo conserva en memoria y en `sessionStorage` mientras la respuesta sea incierta. En `sessionStorage` guarda solo el UUID y una huella SHA-256 del contexto (emisor, indicador de conversación nueva y mensaje); no guarda el texto ni datos fiscales. Si el usuario reenvía el mismo texto en la misma pestaña, incluso después de recargar, reutiliza esa clave.
-- La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario, emisor, conversación y mensaje.
+- Cada envío deliberado genera un UUID nuevo. La clave nunca se deduce solo del texto: dos mensajes iguales enviados por separado son dos operaciones distintas.
+- Si el resultado es incierto (red, 202 en procesamiento, 429 o 5xx), el cliente conserva el intento exacto y ofrece dos acciones explícitas: reintentar ese mismo intento o enviar como nuevo con un UUID distinto. No reutiliza automáticamente una clave por coincidencia de contenido.
+- El intento pendiente se guarda en `sessionStorage`, con usuario, emisor, UUID, texto original, conversación y bandera de nueva conversación. Esto permite reintentar tras recargar; el texto puede contener datos fiscales, por lo que se elimina al completar, ante un rechazo HTTP definitivo, al cerrar sesión o al descartar el intento. Si el almacenamiento no está disponible, el reintento solo se conserva en memoria.
+- La Edge Function exige `interaction_id` UUID y calcula SHA-256 del usuario autenticado, emisor, conversación resuelta, valor original de `conversacion_id` (incluida su ausencia), mensaje y bandera `nueva_conversacion`. Un UUID con cualquiera de esos datos distintos produce conflicto.
 - Antes de llamar al modelo, solicita una reserva transaccional en `claim_chat_interaction`.
+- Cuando el cliente aún no tiene una conversación asignada, `resolve_web_conversation_and_claim` serializa por emisor la selección/creación/cierre y la primera reserva en una única transacción. Si falla la reserva o la inserción, también se revierte el cierre anterior.
+- La sustitución de conversación se bloquea si hay un turno todavía procesándose o un borrador pendiente. Los leases vencidos se liberan antes de evaluar el bloqueo; un trabajador vencido no puede completar porque `complete_chat_interaction` valida el lease.
 - La clave es globalmente única. Si el primer intento creó una conversación pero la respuesta se perdió, la función encuentra la interacción y vuelve a esa conversación.
 - Una interacción completada devuelve la respuesta previamente guardada, sin volver a llamar al modelo ni insertar mensajes, incluso si la conversación fue cerrada después de completarse. Las interacciones aún no completadas requieren que la conversación siga abierta.
 - Una interacción activa devuelve estado de procesamiento. Una conversación no procesa dos mensajes distintos simultáneamente.
@@ -31,6 +37,9 @@ La idempotencia de turnos de chat está activa; esto no habilita ni implementa i
 - Repetir la misma clave y payload luego de una respuesta exitosa: debe devolver la misma respuesta y no insertar nuevos mensajes.
 - Repetir la misma clave con payload distinto: debe responder conflicto.
 - Dos solicitudes simultáneas con la misma clave: una procesa; la otra recibe estado en curso.
+- Dos primeras solicitudes simultáneas sin conversación: ambas resuelven la misma conversación candidata y solo una reclama; la otra recibe estado en curso.
+- Fallo al crear la conversación de reemplazo: la conversación anterior debe permanecer abierta.
+- Intentar iniciar una conversación nueva con un borrador pendiente o un turno activo: no debe cerrar la conversación anterior.
 - Dos claves distintas simultáneas en la misma conversación: la segunda espera/reintenta; no procesa en paralelo.
 - Perder la respuesta HTTP después del commit y reintentar: debe devolver el resultado persistido.
 - Matar el proceso después de reclamar y antes de completar: tras vencer el lease, otra solicitud puede reclamar.
@@ -66,11 +75,16 @@ La organización sigue en plan Free y no se creó una rama remota de Supabase ni
 
 ## Límites conocidos antes de producción
 
-- La clave pendiente se conserva en `sessionStorage` de la pestaña y sobrevive a una recarga, pero no al cierre definitivo de la pestaña/navegador ni a otro dispositivo. Si el usuario reenvía un mensaje distinto, la clave pendiente anterior se reemplaza. El backend sigue siendo la autoridad de idempotencia.
+- `sessionStorage` es accesible a JavaScript del mismo origen y contiene temporalmente el texto original, que puede incluir datos fiscales. Se limpia en los estados definitivos y al cerrar sesión; debe revisarse frente al modelo de amenazas XSS antes de producción.
+- Duplicar una pestaña puede copiar el intento pendiente. Ambas pestañas podrían reintentar el mismo UUID, pero el servidor debe devolver `processing` o la respuesta ya completada sin volver a procesarlo. La interfaz puede quedar temporalmente desincronizada entre pestañas.
+- El intento sobrevive a una recarga, pero no al cierre definitivo de la pestaña ni a otro dispositivo. Si `sessionStorage` no está disponible, se conserva solo en memoria.
+- No hay adjuntos en el contrato actual. Si se incorporan, deben formar parte del payload canónico y de su hash.
 - La retención de interacciones completadas debe definirse antes de producción. No eliminar registros mientras puedan existir reintentos válidos.
 - La ventana de lease de 90 segundos debe superar el timeout máximo real de Gemini y ser ajustada con métricas.
 - Este diseño cubre turnos de chat; no reemplaza la tabla durable de operaciones de emisión, reservas de numeración ni reconciliación con ARCA.
 
 ## Estado operativo
 
-La idempotencia básica de turnos (`claim`/`complete`/`release`) está aplicada en Supabase y desplegada en `chat-api` v43. Sin embargo, el cierre y la creación de conversaciones siguen separados en llamadas REST; la atomicidad nueva todavía no está desplegada y la carrera conocida permanece en producción. La migración `20261222100000_atomic_web_conversation_claim.sql` está versionada en la rama y debe aplicarse antes de actualizar `chat-api`. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.
+La migración `20261222100000_atomic_web_conversation_claim.sql` y el uso de `resolve_web_conversation_and_claim` están versionados en las ramas, pero aún no están aplicados en Supabase ni desplegados. El despliegue futuro debe aplicar primero esa migración y verificarla; recién después podrá actualizarse `chat-api`. No desplegar la función nueva antes de tener la RPC disponible.
+
+La versión remota 43 todavía ejecuta el flujo anterior de cierre y creación mediante llamadas REST separadas; por eso la carrera de atomicidad sigue siendo un riesgo en producción hasta aplicar la migración y desplegar coordinadamente la versión nueva. La corrección en GitHub y el CI verde no cambian el comportamiento remoto. La versión previamente desplegada tampoco incluye todavía el nuevo hash con `nueva_conversacion`. Las dos migraciones correctivas de privilegios de agenda están solo en GitHub y no se aplicaron. La emisión real ante ARCA permanece bloqueada.

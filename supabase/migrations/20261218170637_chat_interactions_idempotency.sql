@@ -50,8 +50,14 @@ declare
   v_conversation public.conversaciones%rowtype;
   v_interaction public.chat_interactions%rowtype;
 begin
-  if p_payload_hash !~ '^[0-9a-f]{64}$' then
-    raise exception 'invalid payload hash';
+  if p_conversation_id is null
+     or p_emisor_id is null
+     or p_interaction_id is null
+     or p_lease_token is null
+     or p_payload_hash is null
+     or pg_catalog.length(p_payload_hash) <> 64
+     or p_payload_hash !~ '^[0-9a-f]{64}' then
+    raise exception 'invalid interaction credentials';
   end if;
 
   select * into v_conversation
@@ -151,6 +157,7 @@ begin
 end;
 $function$;
 
+-- Validate all completion credentials, then lock the open conversation before persisting.
 create or replace function public.complete_chat_interaction(
   p_conversation_id uuid,
   p_emisor_id uuid,
@@ -173,7 +180,10 @@ declare
 begin
   if p_user_content is null or pg_catalog.length(p_user_content) > 4000
      or p_assistant_content is null or pg_catalog.length(p_assistant_content) > 2000
-     or p_payload_hash !~ '^[0-9a-f]{64}$'
+     or p_payload_hash is null
+     or pg_catalog.length(p_payload_hash) <> 64
+     or p_payload_hash !~ '^[0-9a-f]{64}'
+     or p_lease_token is null
      or p_response is null then
     raise exception 'invalid interaction payload';
   end if;
