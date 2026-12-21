@@ -42,3 +42,4 @@ El bloqueo ya está activo en la función desplegada v45. Los cambios de estas r
 - Supabase informa que la protección contra contraseñas filtradas está deshabilitada. Habilitarla desde Authentication → Settings → Password Security cuando se revise la configuración de Auth.
 - La extensión `pg_net` está en el esquema `public`. No moverla sin revisar primero las tareas `pg_cron` que la utilizan.
 - La migración de idempotencia de chat `20261218170637` está aplicada y `chat-api` v43 está ACTIVE; esto no equivale a idempotencia de emisión.
+- `verificar-pendientes` está ACTIVE (v13). El cron `verificar-pendientes-arca` está activo cada 10 minutos; al momento de la auditoría hay 0 comprobantes en estado `pendiente_verificacion`, por lo que no tiene filas para consultar en ARCA. No desactivar el cron sin revisar antes el proceso de recuperación.
