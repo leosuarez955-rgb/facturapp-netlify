@@ -33,7 +33,7 @@ alter default privileges in schema public grant all on tables to anon, authentic
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 
-\ir ../migrations/20261218193000_agenda_clientes.sql
+\ir ../migrations/20261218211726_agenda_clientes.sql
 \ir ../migrations/20261221180000_revoke_excess_client_table_privileges.sql
 \ir ../migrations/20261221180001_harden_public_default_privileges.sql
 
