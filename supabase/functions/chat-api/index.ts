@@ -99,7 +99,8 @@ function originAllowed(origin: string): boolean {
   return !origin || ALLOWED_ORIGINS.has(origin) || NETLIFY_PREVIEW_ORIGIN.test(origin);
 }
 
-function nullableString(v: unknown, max = 500): boolean {  return v === null || (typeof v === "string" && v.length <= max);
+function nullableString(v: unknown, max = 500): boolean {
+  return v === null || (typeof v === "string" && v.length <= max);
 }
 
 function nullableNumber(v: unknown, min = 0, max = 1_000_000_000): boolean {
@@ -198,7 +199,8 @@ function draftProblems(x: any, emisor: any, recipientContext = ""): string[] {
     if (t === "A" && !x.receptor.cuit) p.push("CUIT del receptor (obligatorio en tipo A)");
     if (t === "C" && ((x.importe_iva ?? 0) !== 0 || (x.alicuota_iva ?? 0) !== 0)) p.push("el comprobante C no discrimina IVA");
   }
-  return p;}
+  return p;
+}
 
 type AIOut = { ok: boolean; status: number; data: any; requestId?: string };
 
@@ -297,7 +299,8 @@ function extractText(d: any): string {
 function buildResumenBorrador(f: any, puntoVenta: number): string {
   const op = f.tipo_operacion === "nota_credito" ? "Nota de Crédito" : f.tipo_operacion === "nota_debito" ? "Nota de Débito" : "Factura";
   const receptor = f.receptor?.razon_social || f.receptor?.condicion_iva || "Consumidor Final";
-  const doc = f.receptor?.cuit ? `CUIT ${f.receptor.cuit}` : f.receptor?.dni ? `DNI ${f.receptor.dni}` : "Sin documento";  return `${op} ${f.tipo_comprobante} (PV ${String(puntoVenta).padStart(4, "0")}) a ${receptor} (${doc}) por $${Number(f.importe_total).toFixed(2)} — Concepto: ${f.concepto}`;
+  const doc = f.receptor?.cuit ? `CUIT ${f.receptor.cuit}` : f.receptor?.dni ? `DNI ${f.receptor.dni}` : "Sin documento";
+  return `${op} ${f.tipo_comprobante} (PV ${String(puntoVenta).padStart(4, "0")}) a ${receptor} (${doc}) por $${Number(f.importe_total).toFixed(2)} — Concepto: ${f.concepto}`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -396,7 +399,8 @@ Deno.serve(async (req: Request) => {
       const { data: emisor, error: emisorError } = await admin.from("emisores")
         .select("id").eq("id", emisorId).eq("owner_user_id", auth.user.id).maybeSingle();
       if (emisorError || !emisor) return response({ error: "Emisor no autorizado." }, 403, origin);
-      const { data: deleted, error: deleteError } = await admin.from("conversaciones")        .update({ pending_factura: null })
+      const { data: deleted, error: deleteError } = await admin.from("conversaciones")
+        .update({ pending_factura: null })
         .eq("id", conversacionId)
         .eq("emisor_id", emisorId)
         .eq("telefono", "web:" + auth.user.id)
@@ -495,6 +499,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action !== "mensaje") return response({ error: "Acción no admitida." }, 400, origin);
+
     // 3. Procesar mensaje conversacional
     const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
     const message = typeof p?.mensaje === "string" ? p.mensaje.trim() : "";
@@ -594,7 +599,8 @@ Deno.serve(async (req: Request) => {
       if (claim.data?.status === "draft_pending") {
         return response({
           error: "Tenés un borrador pendiente. Abrilo desde Borradores antes de iniciar otra operación.",
-          code: "draft_pending",        }, 409, origin);
+          code: "draft_pending",
+        }, 409, origin);
       }
       if (!claim.error && typeof claim.data?.conversation_id === "string") {
         conversationId = claim.data.conversation_id;
@@ -693,7 +699,8 @@ Deno.serve(async (req: Request) => {
     const aiInput = (history ? "Historial reciente:\n" + history + "\n\n" : "") + "Mensaje actual:\n" + message;
     const g = await callAI(aiInput, system, PRIMARY_TIMEOUT_MS);
     if (g.status === 504) { await releaseInteraction(); return response({ error: "El asistente tardó demasiado en responder." }, 504, origin); }
-    if (!g.ok) {      const err = g.data?.error;
+    if (!g.ok) {
+      const err = g.data?.error;
       console.error("chat-api Gemini HTTP", JSON.stringify({
         conv: conv.id, status: g.status, requestId: g.requestId,
         code: typeof err?.status === "string" ? err.status.slice(0, 80) : undefined,
@@ -792,7 +799,8 @@ Deno.serve(async (req: Request) => {
     if (result.accion === "info_faltante" && typeof result.mensaje_para_usuario === "string") {
       result.mensaje_para_usuario = result.mensaje_para_usuario.replace(
         /\bpara poder emitir (?:una )?(factura|nota de crédito|nota de débito|comprobante)\b/gi,
-        "para poder preparar el borrador de $1",      );
+        "para poder preparar el borrador de $1",
+      );
     }
 
     const assistantText = typeof result.mensaje_para_usuario === "string" && result.mensaje_para_usuario.trim()
