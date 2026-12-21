@@ -496,6 +496,7 @@ Deno.serve(async (req: Request) => {
     const emisorId = typeof p?.emisor_id === "string" ? p.emisor_id : "";
     const message = typeof p?.mensaje === "string" ? p.mensaje.trim() : "";
     let conversationId = typeof p?.conversacion_id === "string" ? p.conversacion_id : null;
+    const requestedConversationId = conversationId;
     const interactionId = typeof p?.interaction_id === "string" ? p.interaction_id : "";
     if (!emisorId || !message) return response({ error: "emisor_id y mensaje son obligatorios." }, 400, origin);
     if (!ID_RE.test(emisorId) || (conversationId !== null && !ID_RE.test(conversationId)) || !UUID_RE.test(interactionId)) return response({ error: "Identificador inválido o falta la clave de interacción." }, 400, origin);
