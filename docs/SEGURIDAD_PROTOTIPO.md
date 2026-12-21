@@ -10,7 +10,7 @@ El código posterior contiene endpoints de homologación y producción, pero que
 
 ## Configuración
 
-- No configurar `FACTURAPP_EMISSION_ENABLED=true` en el proyecto durante el prototipo.
+- No agregar ni usar variables de entorno para habilitar emisión; el bloqueo actual es hard-coded.
 - No colocar secretos ni claves de servicio en variables `VITE_*` ni en el frontend.
 - La clave `service_role` solo puede existir en el entorno servidor.
 - La acción `confirmar` de `chat-api` permanece bloqueada para usuarios.
