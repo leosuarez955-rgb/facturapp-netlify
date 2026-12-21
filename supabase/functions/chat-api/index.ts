@@ -740,6 +740,14 @@ Deno.serve(async (req: Request) => {
       return true;
     });
 
+    // La condición fiscal del emisor prevalece sobre el tipo sugerido por el modelo.
+    // Para facturas de monotributistas y exentos, siempre corresponde tipo C.
+    result.tipo_comprobante = normalizarTipoComprobanteFactura(
+      emisor.condicion_iva,
+      result.tipo_operacion,
+      result.tipo_comprobante,
+    );
+
     // En comprobantes C de emisores monotributistas/exentos no se discrimina IVA.
     // El total informado es el total del comprobante; no se debe pedir una base neta separada.
     const condicionEmisor = norm(emisor.condicion_iva);
@@ -757,14 +765,6 @@ Deno.serve(async (req: Request) => {
       result.importe_iva = 0;
       result.alicuota_iva = 0;
     }
-
-    // La condición fiscal del emisor prevalece sobre el tipo sugerido por el modelo.
-    // Para facturas de monotributistas y exentos, siempre corresponde tipo C.
-    result.tipo_comprobante = normalizarTipoComprobanteFactura(
-      emisor.condicion_iva,
-      result.tipo_operacion,
-      result.tipo_comprobante,
-    );
 
     const problems = draftProblems(result, emisor);
     if (problems.length) {
