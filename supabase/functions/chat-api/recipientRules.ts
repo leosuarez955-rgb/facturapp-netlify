@@ -30,7 +30,7 @@ export function normalizarTipoComprobanteFactura(
 ): "A" | "B" | "C" | null {
   const condicion = String(condicionEmisor ?? "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("es-AR");
 
   if (
