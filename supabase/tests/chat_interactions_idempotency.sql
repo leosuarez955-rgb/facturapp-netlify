@@ -53,7 +53,7 @@ create table public.mensajes (
   meta_message_id text
 );
 
-\ir ../migrations/20261218090000_chat_interactions_idempotency.sql
+\ir ../migrations/20261218170637_chat_interactions_idempotency.sql
 
 begin;
 
