@@ -50,8 +50,14 @@ declare
   v_conversation public.conversaciones%rowtype;
   v_interaction public.chat_interactions%rowtype;
 begin
-  if p_payload_hash !~ '^[0-9a-f]{64}$' then
-    raise exception 'invalid payload hash';
+  if p_conversation_id is null
+     or p_emisor_id is null
+     or p_interaction_id is null
+     or p_lease_token is null
+     or p_payload_hash is null
+     or pg_catalog.length(p_payload_hash) <> 64
+     or p_payload_hash !~ '^[0-9a-f]{64}' then
+    raise exception 'invalid interaction credentials';
   end if;
 
   select * into v_conversation
