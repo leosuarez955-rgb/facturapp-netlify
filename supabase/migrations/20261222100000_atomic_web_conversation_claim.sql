@@ -21,6 +21,7 @@ declare
   v_interaction public.chat_interactions%rowtype;
   v_conversation_id uuid;
   v_claim jsonb;
+  v_has_existing boolean := false;
 begin
   if p_emisor_id is null
      or p_user_id is null
@@ -74,11 +75,12 @@ begin
   order by created_at desc
   limit 1
   for update;
+  v_has_existing := found;
 
   if p_start_new then
     -- An expired lease can no longer complete (complete_chat_interaction fences it).
     -- Release it before deciding whether an active worker blocks replacement.
-    if found then
+    if v_has_existing then
       update public.chat_interactions
       set status = 'retryable', lease_token = null, lease_until = null,
           updated_at = pg_catalog.now()
@@ -87,21 +89,21 @@ begin
         and lease_until <= pg_catalog.now();
     end if;
 
-    if found and exists (
+    if v_has_existing and exists (
       select 1 from public.chat_interactions
       where conversation_id = v_existing.id and status = 'processing'
     ) then
       return pg_catalog.jsonb_build_object('status', 'busy', 'conversation_id', v_existing.id);
     end if;
 
-    if found and v_existing.pending_factura is not null then
+    if v_has_existing and v_existing.pending_factura is not null then
       return pg_catalog.jsonb_build_object(
         'status', 'draft_pending',
         'conversation_id', v_existing.id
       );
     end if;
 
-    if found then
+    if v_has_existing then
       update public.conversaciones
       set estado = 'cerrada'
       where id = v_existing.id
@@ -119,7 +121,7 @@ begin
       'abierta'
     );
     v_conversation_id := p_expected_conversation_id;
-  elsif found then
+  elsif v_has_existing then
     if v_existing.id <> p_expected_conversation_id then
       raise exception 'web conversation changed; retry with current state';
     end if;
