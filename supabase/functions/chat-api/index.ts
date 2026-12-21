@@ -756,11 +756,9 @@ Deno.serve(async (req: Request) => {
       result.tipo_comprobante === "C" &&
       (condicionEmisor.includes("monotribut") || condicionEmisor.includes("exent")) &&
       typeof result.importe_total === "number" &&
-      result.importe_total > 0 &&
-      result.importe_neto === null &&
-      result.importe_iva === null &&
-      result.alicuota_iva === null
+      result.importe_total > 0
     ) {
+      // En Factura C el total es el importe del comprobante: no se discrimina IVA.
       result.importe_neto = result.importe_total;
       result.importe_iva = 0;
       result.alicuota_iva = 0;
