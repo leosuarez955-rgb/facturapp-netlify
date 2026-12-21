@@ -36,6 +36,7 @@ El bloqueo ya está activo en la función desplegada v45. Los cambios de estas r
 ## Hallazgos de auditoría (21/12/2026)
 
 - Todas las tablas de `public` tienen RLS habilitado.
+- El advisor marca cuatro tablas internas sin políticas RLS (`chat_interactions`, `numeracion_comprobantes`, `rate_limit_whatsapp`, `wsaa_tokens`). Se mantienen sin políticas deliberadamente y sin grants a `anon`/`authenticated`: el acceso es exclusivo del backend `service_role`, por lo que RLS aplica denegación por defecto a clientes.
 - No se encontraron grants de tablas para `anon`; `authenticated` tiene acceso directo solo a `clientes` (CRUD) y lectura de `emisores`.
 - En `clientes` se detectaron grants heredados de `TRUNCATE`, `REFERENCES` y `TRIGGER` para roles de aplicación. Las migraciones correctivas `20261221142849` y `20261221142850` están en GitHub, pendientes de aplicación remota.
 - Los privilegios por defecto de objetos nuevos creados por `postgres` en `public` eran amplios; la segunda migración los cierra para evitar accesos heredados.
