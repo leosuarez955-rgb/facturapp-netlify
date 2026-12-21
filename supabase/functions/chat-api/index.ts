@@ -528,7 +528,7 @@ Deno.serve(async (req: Request) => {
     let payloadHash: string;
     const leaseToken = crypto.randomUUID();
 
-    if (conversationId) {
+    if (conversationId && p?.nueva_conversacion !== true) {
       const { data, error } = await admin.from("conversaciones")
         .select("id,emisor_id,last_interaction_id,pending_factura,rate_limited_hasta,estado")
         .eq("id", conversationId)
