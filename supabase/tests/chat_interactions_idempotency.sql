@@ -88,6 +88,21 @@ begin
      or v_result->>'conversation_id' <> '44444444-4444-4444-8444-444444444444' then
     raise exception 'initial web conversation was not created and claimed atomically: %', v_result;
   end if;
+  -- A duplicate first delivery with the same UUID/payload reuses the same claim.
+  v_result := public.resolve_web_conversation_and_claim(
+    '11111111-1111-4111-8111-111111111111',
+    '99999999-9999-4999-8999-999999999999',
+    '44444444-4444-4444-8444-444444444444',
+    'aaaaaaaa-0000-4000-8000-000000000010',
+    repeat('f', 64),
+    v_new_token,
+    false
+  );
+  if v_result->>'status' <> 'processing'
+     or v_result->>'conversation_id' <> '44444444-4444-4444-8444-444444444444' then
+    raise exception 'duplicate initial web delivery did not replay the active claim: %', v_result;
+  end if;
+
   -- A different operation cannot close a conversation while its first turn is processing.
   v_result := public.resolve_web_conversation_and_claim(
     '11111111-1111-4111-8111-111111111111',
@@ -388,6 +403,11 @@ begin
   if has_table_privilege('anon', 'public.chat_interactions', 'SELECT')
      or has_table_privilege('authenticated', 'public.chat_interactions', 'SELECT') then
     raise exception 'client roles must not read idempotency table';
+  end if;
+  if has_function_privilege('anon', 'public.resolve_web_conversation_and_claim(uuid,uuid,uuid,uuid,text,uuid,boolean)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.resolve_web_conversation_and_claim(uuid,uuid,uuid,uuid,text,uuid,boolean)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.resolve_web_conversation_and_claim(uuid,uuid,uuid,uuid,text,uuid,boolean)', 'EXECUTE') then
+    raise exception 'atomic conversation RPC must be service_role-only';
   end if;
   if has_function_privilege('anon', 'public.claim_chat_interaction(uuid,uuid,uuid,text,uuid)', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.claim_chat_interaction(uuid,uuid,uuid,text,uuid)', 'EXECUTE') then
