@@ -103,6 +103,21 @@ begin
     raise exception 'duplicate initial web delivery did not replay the active claim: %', v_result;
   end if;
 
+  -- A distinct message in an existing conversation receives a normal busy result.
+  v_result := public.resolve_web_conversation_and_claim(
+    '11111111-1111-4111-8111-111111111111',
+    '99999999-9999-4999-8999-999999999999',
+    '44444444-4444-4444-8444-444444444444',
+    'aaaaaaaa-0000-4000-8000-000000000015',
+    repeat('2', 64),
+    v_new_token,
+    false
+  );
+  if v_result->>'status' <> 'busy'
+     or v_result->>'conversation_id' <> '44444444-4444-4444-8444-444444444444' then
+    raise exception 'existing conversation did not return a busy status: %', v_result;
+  end if;
+
   -- A different operation cannot close a conversation while its first turn is processing.
   v_result := public.resolve_web_conversation_and_claim(
     '11111111-1111-4111-8111-111111111111',
