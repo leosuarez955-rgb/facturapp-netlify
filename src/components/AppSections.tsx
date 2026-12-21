@@ -9,7 +9,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { configReady, supabase } from "../lib/supabase";
-import { etiquetaCampoFaltante, numeroARS, textoSeguro } from "../lib/chat";
+import { numeroARS, textoSeguro } from "../lib/chat";
+import { camposFaltantesUnicos } from "../lib/draftStatus";
 import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
 
 type AuthMode = "login" | "signup" | "reset";
@@ -244,11 +245,7 @@ export function DraftCard({ response }: { response: RespuestaChat }) {
   if (!["emitir_factura", "info_faltante"].includes(String(result.accion ?? ""))) return null;
   const isReadyDraft = result.accion === "emitir_factura";
   const receptor = result.receptor && typeof result.receptor === "object" ? result.receptor : {};
-  const missing = Array.isArray(result.campos_faltantes)
-    ? result.campos_faltantes
-        .filter((value): value is string => typeof value === "string")
-        .map(etiquetaCampoFaltante)
-    : [];
+  const missing = camposFaltantesUnicos(result.campos_faltantes);
 
   return (
     <div className="draft-card">
