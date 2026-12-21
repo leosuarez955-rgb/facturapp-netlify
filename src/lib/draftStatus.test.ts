@@ -61,8 +61,10 @@ describe("deduplicación semántica de campos faltantes", () => {
       accion: "info_faltante",
       campos_faltantes: ["importe_total", "importes", "receptor.cuit", "CUIT o DNI del receptor"],
     });
-    expect(message).toContain("CUIT del receptor; Importe total");
+    expect(message).toContain("Importe total");
+    expect(message).toContain("CUIT del receptor");
     expect(message.match(/Importe total/g)).toHaveLength(1);
+    expect(message.match(/CUIT del receptor/g)).toHaveLength(1);
     expect(message).toContain("Todavía no preparé el borrador");
     expect(message).toContain("No se envía a ARCA");
   });
