@@ -33,7 +33,7 @@ jobs:
             echo "A private Supabase key reference was found in frontend source."
             exit 1
           fi
-          if grep -R -n -E 'https://[A-Za-z0-9-]+\\.supabase\\.co/functions/v1' --include='*.ts' --include='*.tsx' src; then
+          if grep -R -n -E 'https://[A-Za-z0-9-]+\.supabase\.co/functions/v1' --include='*.ts' --include='*.tsx' src; then
             echo "A hardcoded Supabase Edge Function URL was found in frontend source."
             exit 1
           fi
