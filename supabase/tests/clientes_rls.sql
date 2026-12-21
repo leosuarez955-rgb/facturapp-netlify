@@ -5,6 +5,8 @@ create schema auth;
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin;
+create role supabase_admin nologin;
+grant usage, create on schema public to supabase_admin;
 create or replace function auth.uid()
 returns uuid
 language sql
@@ -35,6 +37,11 @@ alter default privileges grant execute on functions to anon, authenticated, serv
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+
+-- Production also has public defaults for the supabase_admin owner.
+alter default privileges for role supabase_admin in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public grant execute on functions to anon, authenticated, service_role;
 
 \ir ../migrations/20261218211726_agenda_clientes.sql
 \ir ../migrations/20261221142849_revoke_excess_client_table_privileges.sql
@@ -97,6 +104,38 @@ begin
   end if;
 end;
 $futurecheck$;
+
+-- Verify defaults for objects created by the second production migration owner.
+set role supabase_admin;
+create table public.future_supabase_admin_table_probe(id integer);
+create sequence public.future_supabase_admin_sequence_probe;
+create function public.future_supabase_admin_function_probe()
+returns integer language sql as 'select 1';
+reset role;
+
+do $
+begin
+  if has_table_privilege('anon','public.future_supabase_admin_table_probe','SELECT')
+     or has_table_privilege('authenticated','public.future_supabase_admin_table_probe','SELECT')
+     or has_table_privilege('service_role','public.future_supabase_admin_table_probe','SELECT') then
+    raise exception 'supabase_admin-created table inherited API-role privileges';
+  end if;
+  if has_sequence_privilege('anon','public.future_supabase_admin_sequence_probe','USAGE')
+     or has_sequence_privilege('authenticated','public.future_supabase_admin_sequence_probe','USAGE')
+     or has_sequence_privilege('service_role','public.future_supabase_admin_sequence_probe','USAGE') then
+    raise exception 'supabase_admin-created sequence inherited API-role privileges';
+  end if;
+  if has_function_privilege('anon','public.future_supabase_admin_function_probe()','EXECUTE')
+     or has_function_privilege('authenticated','public.future_supabase_admin_function_probe()','EXECUTE')
+     or has_function_privilege('service_role','public.future_supabase_admin_function_probe()','EXECUTE') then
+    raise exception 'supabase_admin-created function inherited API-role/PUBLIC EXECUTE';
+  end if;
+end;
+$;
+
+drop function public.future_supabase_admin_function_probe();
+drop sequence public.future_supabase_admin_sequence_probe;
+drop table public.future_supabase_admin_table_probe;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
