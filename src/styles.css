@@ -1353,3 +1353,15 @@ select {
 .confirmation-delete { background: var(--danger); border-color: var(--danger); }
 .confirmation-delete:hover:not(:disabled) { background: #b91c1c; }
 @media (max-width: 480px) { .confirmation-actions { flex-direction: column-reverse; } .confirmation-actions .outline-btn, .confirmation-actions .primary-btn { width: 100%; } }
+
+
+/* First-run issuer onboarding */
+.issuer-onboarding { grid-column: 1 / -1; width: min(100%, 620px); margin: 0 auto 22px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel, #fff); box-shadow: 0 8px 28px rgba(15, 23, 42, .06); }
+.issuer-onboarding h2 { margin: 12px 0 6px; color: var(--navy); font-size: 20px; }
+.issuer-onboarding > p, .issuer-onboarding > small { color: var(--muted); line-height: 1.5; }
+.issuer-form { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin: 18px 0 13px; }
+.issuer-form label { display: grid; gap: 6px; color: var(--text, #334155); font-size: 12px; font-weight: 650; }
+.issuer-form input, .issuer-form select { width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2, #fff); color: var(--navy); font: inherit; font-size: 14px; }
+.issuer-form button, .issuer-form .notice { grid-column: 1 / -1; }
+.issuer-form button { min-height: 44px; }
+@media (max-width: 560px) { .issuer-onboarding { padding: 17px; } .issuer-form { grid-template-columns: 1fr; } }
