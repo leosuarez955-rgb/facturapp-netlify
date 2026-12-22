@@ -410,7 +410,7 @@ function App() {
     setIssuerError("");
     try {
       const created = await crearEmisor({
-        cuit: issuerForm.cuit.replace(/\\D/g, ""),
+        cuit: issuerForm.cuit.replace(/\D/g, ""),
         razon_social: issuerForm.razon_social.trim(),
         condicion_iva: issuerForm.condicion_iva,
         punto_venta: Number(issuerForm.punto_venta),
