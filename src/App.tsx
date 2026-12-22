@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Bot,
   Building2,
@@ -402,7 +403,7 @@ function App() {
       setOpeningDraftId(null);
     }
   }
-  async function submitIssuer(event: React.FormEvent<HTMLFormElement>) {
+  async function submitIssuer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (savingIssuer) return;
     setSavingIssuer(true);
