@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { configReady, supabase } from "./lib/supabase";
-import { ChatRequestError, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { ChatRequestError, crearEmisor, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
@@ -58,6 +58,9 @@ function App() {
   const [conversationId, setConversationId] = useState<string>();
   const [forceNewConversation, setForceNewConversation] = useState(false);
   const [loadingEmisores, setLoadingEmisores] = useState(false);
+  const [issuerForm, setIssuerForm] = useState({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
+  const [savingIssuer, setSavingIssuer] = useState(false);
+  const [issuerError, setIssuerError] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
@@ -399,6 +402,30 @@ function App() {
       setOpeningDraftId(null);
     }
   }
+  async function submitIssuer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingIssuer) return;
+    setSavingIssuer(true);
+    setIssuerError("");
+    try {
+      const created = await crearEmisor({
+        cuit: issuerForm.cuit.replace(/\\D/g, ""),
+        razon_social: issuerForm.razon_social.trim(),
+        condicion_iva: issuerForm.condicion_iva,
+        punto_venta: Number(issuerForm.punto_venta),
+      });
+      setEmisores([created]);
+      setEmisorId(created.id);
+      setScreenError("");
+      setLines([]);
+      setConversationId(undefined);
+    } catch (error) {
+      setIssuerError(getError(error));
+    } finally {
+      setSavingIssuer(false);
+    }
+  }
+
   async function logout() {
     clearPendingInteraction();
     await supabase.auth.signOut();
@@ -452,6 +479,33 @@ function App() {
       </header>
 
       <main className="workspace">
+        {!loadingEmisores && emisores.length === 0 && (
+          <section className="issuer-onboarding" aria-labelledby="issuer-onboarding-title">
+            <div className="heading-icon"><Building2 size={20} /></div>
+            <h2 id="issuer-onboarding-title">Completá los datos de quien factura</h2>
+            <p>Estos datos identifican al titular de la cuenta. Se guardarán vinculados a tu usuario.</p>
+            <form onSubmit={submitIssuer} className="issuer-form">
+              <label>CUIT del titular
+                <input value={issuerForm.cuit} onChange={(e) => setIssuerForm((v) => ({ ...v, cuit: e.target.value }))} inputMode="numeric" autoComplete="off" placeholder="11 dígitos, sin guiones" maxLength={13} required />
+              </label>
+              <label>Razón social o nombre
+                <input value={issuerForm.razon_social} onChange={(e) => setIssuerForm((v) => ({ ...v, razon_social: e.target.value }))} maxLength={160} autoComplete="organization" required />
+              </label>
+              <label>Condición frente al IVA
+                <select value={issuerForm.condicion_iva} onChange={(e) => setIssuerForm((v) => ({ ...v, condicion_iva: e.target.value }))}>
+                  <option>Monotributista</option><option>Responsable Inscripto</option><option>Exento</option>
+                </select>
+              </label>
+              <label>Punto de venta
+                <input type="number" min="1" max="99999" step="1" value={issuerForm.punto_venta} onChange={(e) => setIssuerForm((v) => ({ ...v, punto_venta: e.target.value }))} required />
+              </label>
+              {issuerError && <div className="notice error" role="alert">{issuerError}</div>}
+              <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : "Guardar datos fiscales"}</button>
+            </form>
+            <small>Ingresá los datos reales del titular. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
+          </section>
+        )}
+
         <aside className="sidebar">
           <div className="side-heading">
             <Building2 size={17} />
