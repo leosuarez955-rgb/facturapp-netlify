@@ -209,10 +209,14 @@ function App() {
   }, [session?.access_token, emisorId, forceNewConversation]);
 
   useEffect(() => {
-    if (!configReady || activeView !== "borradores" || !emisorId) return;
+    setBorradores([]);
+    setBorradoresError("");
+    if (!configReady || activeView !== "borradores" || !emisorId) {
+      setLoadingBorradores(false);
+      return;
+    }
     let active = true;
     setLoadingBorradores(true);
-    setBorradoresError("");
     listarBorradores(emisorId)
       .then((items) => { if (active) setBorradores(items); })
       .catch((error) => { if (active) setBorradoresError(getError(error)); })
@@ -221,10 +225,14 @@ function App() {
   }, [activeView, emisorId, draftsReload]);
 
   useEffect(() => {
-    if (!configReady || activeView !== "historial" || !emisorId) return;
+    setFacturas([]);
+    setHistoryError("");
+    if (!configReady || activeView !== "historial" || !emisorId) {
+      setLoadingFacturas(false);
+      return;
+    }
     let active = true;
     setLoadingFacturas(true);
-    setHistoryError("");
     listarFacturas(emisorId)
       .then((items) => {
         if (active) setFacturas(items);
