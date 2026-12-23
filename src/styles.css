@@ -1377,3 +1377,5 @@ select {
   .issuer-onboarding { padding: 17px; margin: 12px auto; }
   .issuer-form { grid-template-columns: 1fr; }
 }
+/* Secondary action for managing additional fiscal issuers */
+.issuer-add-btn { width: 100%; margin-top: 10px; }
