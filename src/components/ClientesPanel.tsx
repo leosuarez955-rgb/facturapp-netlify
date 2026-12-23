@@ -6,7 +6,6 @@ import { normalizarCuit, validarCuit } from "../lib/cuit";
 
 type Cliente = {
   id: string;
-  emisor_id: string;
   nombre: string;
   cuit: string | null;
   condicion_iva: string | null;
@@ -38,18 +37,16 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const emisorIdRef = useRef(emisorId);
-  emisorIdRef.current = emisorId;
+  const activeRef = useRef(true);
 
-  async function load(isCurrent: () => boolean = () => emisorIdRef.current === emisorId) {
+  async function load() {
     setLoading(true);
     setError("");
     const { data, error: loadError } = await supabase
       .from("clientes")
       .select("id,emisor_id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
-      .eq("emisor_id", emisorId)
       .order("nombre", { ascending: true });
-    if (!isCurrent() || emisorIdRef.current !== emisorId) return;
+    if (!activeRef.current) return;
     if (loadError) {
       setClientes([]);
       setError(loadError.code === "42P01" || loadError.code === "PGRST205"
@@ -60,17 +57,10 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   }
 
   useEffect(() => {
-    let active = true;
-    setClientes([]);
-    setQuery("");
-    setForm(emptyForm);
-    setEditingId(null);
-    setShowForm(false);
-    setSaving(false);
-    setNotice("");
-    void load(() => active && emisorIdRef.current === emisorId);
-    return () => { active = false; };
-  }, [emisorId]);
+    activeRef.current = true;
+    void load();
+    return () => { activeRef.current = false; };
+  }, []);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("es-AR");
@@ -114,7 +104,6 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
     if (cuit && !validarCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
     setSaving(true);
     const payload = {
-      emisor_id: emisorId,
       nombre,
       cuit: cuit || null,
       condicion_iva: form.condicion_iva || null,
@@ -123,13 +112,13 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
       notas: form.notas.trim() || null,
     };
     const result = editingId
-      ? await supabase.from("clientes").update(payload).eq("id", editingId).eq("emisor_id", emisorId)
+      ? await supabase.from("clientes").update(payload).eq("id", editingId)
       : await supabase.from("clientes").insert(payload);
-    if (emisorIdRef.current !== emisorId) return;
+    if (!activeRef.current) return;
     setSaving(false);
     if (result.error) {
       setError(result.error.code === "23505"
-        ? "Ya existe un cliente con ese CUIT para este emisor."
+        ? "Ya existe un cliente con ese CUIT en tu agenda."
         : result.error.message);
       return;
     }
@@ -143,8 +132,8 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   async function remove(client: Cliente) {
     if (!window.confirm(`¿Eliminar a ${client.nombre} de la agenda? Esta acción no se puede deshacer.`)) return;
     setError("");
-    const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id).eq("emisor_id", emisorId);
-    if (emisorIdRef.current !== emisorId) return;
+    const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id);
+    if (!activeRef.current) return;
     if (deleteError) setError(deleteError.message);
     else {
       setClientes((current) => current.filter((item) => item.id !== client.id));
