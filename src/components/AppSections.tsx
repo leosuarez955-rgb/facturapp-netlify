@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { configReady, supabase } from "../lib/supabase";
+import { verificarPasswordNoFiltrada } from "../lib/passwordSecurity";
 import { numeroARS, textoSeguro } from "../lib/chat";
 import { camposFaltantesUnicos } from "../lib/draftStatus";
 import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
@@ -38,6 +39,7 @@ export function AuthScreen() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       } else if (mode === "signup") {
+        await verificarPasswordNoFiltrada(password);
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
         if (error) throw error;
         if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
@@ -108,12 +110,15 @@ export function AuthScreen() {
               <input
                 type="password"
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={6}
+                minLength={mode === "signup" ? 12 : 6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </label>
+          )}
+          {mode === "signup" && (
+            <p className="muted">Usá al menos 12 caracteres. Antes de crear la cuenta verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio.</p>
           )}
           {error && (
             <div className="notice error">
@@ -153,7 +158,7 @@ export function AuthScreen() {
         )}
 
         <div className="security-note">
-          <ShieldCheck size={16} /> Acceso protegido por Supabase Auth
+          <ShieldCheck size={16} /> Supabase Auth gestiona el acceso; Facturapp no almacena contraseñas.
         </div>
       </section>
     </main>
