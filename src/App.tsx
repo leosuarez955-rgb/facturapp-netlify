@@ -144,6 +144,8 @@ function App() {
     if (!session) {
       setEmisores([]);
       setEmisorId("");
+      setShowIssuerForm(false);
+      setIssuerError("");
       return;
     }
     let active = true;
