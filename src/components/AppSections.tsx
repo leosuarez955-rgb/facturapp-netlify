@@ -102,17 +102,19 @@ export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recove
         </div>}
 
         <form onSubmit={submit} className="form-stack">
-          <label>
-            Correo electrónico
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="titular@estudio.com.ar"
-            />
-          </label>
+          {mode !== "update" && (
+            <label>
+              Correo electrónico
+              <input
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder="titular@estudio.com.ar"
+              />
+            </label>
+          )}
           {mode !== "reset" && (
             <label>
               {mode === "update" ? "Nueva contraseña" : "Contraseña"}
