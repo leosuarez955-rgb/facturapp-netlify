@@ -14,14 +14,14 @@ import { numeroARS, textoSeguro } from "../lib/chat";
 import { camposFaltantesUnicos } from "../lib/draftStatus";
 import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
 
-type AuthMode = "login" | "signup" | "reset";
+type AuthMode = "login" | "signup" | "reset" | "update";
 
 function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
-export function AuthScreen() {
-  const [mode, setMode] = useState<AuthMode>("login");
+export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recoveryMode?: boolean; onPasswordUpdated?: () => void }) {
+  const [mode, setMode] = useState<AuthMode>(recoveryMode ? "update" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,12 +45,17 @@ export function AuthScreen() {
         if (error) throw error;
         setPassword("");
         if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
-      } else {
+      } else if (mode === "reset") {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin,
         });
         if (error) throw error;
         setMessage("Si el correo está registrado, recibirás instrucciones para recuperar el acceso.");
+      } else {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        setPassword("");
+        setMessage("La contraseña se actualizó correctamente. Ya podés continuar.");
       }
     } catch (err) {
       setError(getError(err));
@@ -110,19 +115,19 @@ export function AuthScreen() {
           </label>
           {mode !== "reset" && (
             <label>
-              Contraseña
+              {mode === "update" ? "Nueva contraseña" : "Contraseña"}
               <input
                 type="password"
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={mode === "signup" ? 12 : 6}
+                minLength={mode === "signup" || mode === "update" ? 12 : 6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </label>
           )}
-          {mode === "signup" && (
-            <p className="muted">Usá al menos 12 caracteres. Antes de crear la cuenta verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio.</p>
+          {(mode === "signup" || mode === "update") && (
+            <p className="muted">Usá al menos 12 caracteres. {mode === "signup" ? "Antes de crear la cuenta verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio." : "Elegí una contraseña única que no uses en otros servicios."}</p>
           )}
           {error && (
             <div className="notice error">
@@ -136,10 +141,15 @@ export function AuthScreen() {
               <span>{message}</span>
             </div>
           )}
-          <button className="primary-btn full" disabled={busy || !configReady}>
-            {busy ? <LoaderCircle className="spin" size={18} /> : null}
-            {mode === "login" ? "Ingresar al portal" : mode === "signup" ? "Crear cuenta" : "Enviar instrucciones"}
-          </button>
+          {!(mode === "update" && message) && (
+            <button className="primary-btn full" disabled={busy || !configReady}>
+              {busy ? <LoaderCircle className="spin" size={18} /> : null}
+              {mode === "login" ? "Ingresar al portal" : mode === "signup" ? "Crear cuenta" : mode === "reset" ? "Enviar instrucciones" : "Actualizar contraseña"}
+            </button>
+          )}
+          {mode === "update" && message && (
+            <button type="button" className="primary-btn full" onClick={onPasswordUpdated}>Continuar a Facturapp</button>
+          )}
         </form>
 
         {mode === "login" && (
@@ -155,7 +165,7 @@ export function AuthScreen() {
             Olvidé mi contraseña
           </button>
         )}
-        {mode === "reset" && (
+        {(mode === "reset" || mode === "update") && !message && (
           <button type="button" className="text-btn" onClick={() => setMode("login")}>
             Volver a ingresar
           </button>
