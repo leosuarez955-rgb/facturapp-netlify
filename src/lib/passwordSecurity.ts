@@ -35,7 +35,7 @@ export async function verificarPasswordNoFiltrada(password: string): Promise<voi
     throw new Error("El servicio de verificación de contraseñas no está disponible. No se creó la cuenta; intentá nuevamente más tarde.");
   }
 
-  const matches = (await response.text()).split(/\\r?\\n/);
+  const matches = (await response.text()).split(/\r?\n/);
   const isCompromised = matches.some((line) => {
     const [candidate, countText] = line.trim().split(":");
     return candidate?.toUpperCase() === suffix && Number(countText) > 0;
