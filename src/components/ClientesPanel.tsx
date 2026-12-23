@@ -27,7 +27,7 @@ type FormState = {
 
 const emptyForm: FormState = { nombre: "", cuit: "", condicion_iva: "", email: "", telefono: "", notas: "" };
 
-export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = false }: { emisorId: string; onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
+export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -44,7 +44,7 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
     setError("");
     const { data, error: loadError } = await supabase
       .from("clientes")
-      .select("id,emisor_id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
+      .select("id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
       .order("nombre", { ascending: true });
     if (!activeRef.current) return;
     if (loadError) {
@@ -147,7 +147,7 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
         <label className="clients-search"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre, CUIT o contacto" /></label>
         <button type="button" className="primary-btn clients-add" onClick={startNew}><UserPlus size={16} /> Nuevo cliente</button>
       </div>
-      <p className="clients-source-note">Los datos se cargan manualmente. Facturapp no consulta ni completa identidades fiscales por fuentes de terceros.</p>
+      <p className="clients-source-note">Los datos se guardan en tu cuenta y están disponibles para todos tus emisores. Facturapp no consulta ni completa identidades fiscales por fuentes de terceros.</p>
       {notice && <div className="notice success">{notice}</div>}
       {error && <div className="notice error"><CircleAlert size={17} />{error}</div>}
       {showForm && (
