@@ -62,6 +62,7 @@ function App() {
   const [issuerForm, setIssuerForm] = useState({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
   const [savingIssuer, setSavingIssuer] = useState(false);
   const [issuerError, setIssuerError] = useState("");
+  const [showIssuerForm, setShowIssuerForm] = useState(false);
   const [sending, setSending] = useState(false);
   const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
@@ -151,6 +152,7 @@ function App() {
     setEmisorId("");
     setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
     setIssuerError("");
+    setShowIssuerForm(false);
     setSavingIssuer(false);
     setLines([]);
     setDraft("");
@@ -487,6 +489,7 @@ function App() {
       setEmisorId(created.id);
       setScreenError("");
       setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
+      setShowIssuerForm(false);
       setLines([]);
       setConversationId(undefined);
     } catch (error) {
@@ -548,11 +551,11 @@ function App() {
       </header>
 
       <main className="workspace">
-        {!loadingEmisores && emisores.length === 0 && (
+        {!loadingEmisores && (emisores.length === 0 || showIssuerForm) && (
           <section className="issuer-onboarding" aria-labelledby="issuer-onboarding-title">
             <div className="heading-icon"><Building2 size={20} /></div>
-            <h2 id="issuer-onboarding-title">Completá los datos de quien factura</h2>
-            <p>Estos datos identifican al titular de la cuenta y quedarán vinculados a tu usuario.</p>
+            <h2 id="issuer-onboarding-title">{emisores.length ? "Agregar otro emisor" : "Completá los datos de quien factura"}</h2>
+            <p>{emisores.length ? "Incorporá otra empresa o actividad a esta cuenta. Cada emisor tendrá sus propios comprobantes y conversaciones." : "Estos datos identifican al titular de la cuenta y quedarán vinculados a tu usuario."}</p>
             <form onSubmit={submitIssuer} className="issuer-form">
               <label>CUIT del titular
                 <input value={issuerForm.cuit} onChange={(e) => setIssuerForm((v) => ({ ...v, cuit: e.target.value }))} inputMode="numeric" autoComplete="off" placeholder="11 dígitos, con o sin guiones" maxLength={13} required />
@@ -571,8 +574,9 @@ function App() {
                 <input type="number" min="1" max="99999" step="1" value={issuerForm.punto_venta} onChange={(e) => setIssuerForm((v) => ({ ...v, punto_venta: e.target.value }))} required />
               </label>
               {issuerError && <div className="notice error" role="alert">{issuerError}</div>}
-              <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : "Guardar datos fiscales"}</button>
+              <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : emisores.length ? "Guardar emisor" : "Guardar datos fiscales"}</button>
             </form>
+            {emisores.length > 0 && <button type="button" className="outline-btn" onClick={() => { setShowIssuerForm(false); setIssuerError(""); setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" }); }}>Cancelar</button>}
             <small>Ingresá los datos tal como figuran en tu constancia. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
           </section>
         )}
@@ -611,6 +615,12 @@ function App() {
                 <option value="">Sin emisores disponibles</option>
               )}
             </select>
+          )}
+
+          {emisores.length > 0 && !showIssuerForm && (
+            <button type="button" className="outline-btn issuer-add-btn" onClick={() => { setIssuerError(""); setShowIssuerForm(true); }}>
+              Agregar otro emisor
+            </button>
           )}
 
           {currentEmisor && (
