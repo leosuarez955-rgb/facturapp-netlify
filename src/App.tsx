@@ -406,6 +406,10 @@ function App() {
     }
   }
   function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    if (!emisorId) {
+      setScreenError("Seleccioná o cargá un emisor antes de preparar una factura.");
+      return;
+    }
     if (pendingRetry) {
       setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra factura.");
       return;
@@ -611,7 +615,7 @@ function App() {
             <small>Ingresá los datos tal como figuran en tu constancia. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
           </section>
         )}
-        <aside className="sidebar" style={!emisorId ? { display: "none" } : undefined}>
+        <aside className="sidebar">
           <div className="side-heading">
             <Building2 size={17} />
             <span>Datos de quien factura</span>
@@ -703,7 +707,6 @@ function App() {
               type="button"
               className={`side-nav-btn ${activeView === "clientes" ? "active" : ""}`}
               onClick={() => setActiveView("clientes")}
-              disabled={!emisorId}
             >
               <Users size={15} /> Clientes
             </button>
@@ -900,7 +903,7 @@ function App() {
                 <p>Tu agenda personal, compartida entre todos tus emisores.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel userId={session.user.id} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            <ClientesPanel userId={session.user.id} onUseForInvoice={startInvoiceForClient} invoiceDisabled={!emisorId || sending} />
           </section>
         )}
         {activeView === "historial" && (
