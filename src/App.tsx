@@ -77,6 +77,8 @@ function App() {
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const skipNextConversationRestoreRef = useRef(false);
+  const identityRef = useRef({ userId: "", emisorId: "" });
+  identityRef.current = { userId: session?.user.id ?? "", emisorId };
 
   function clearPendingInteraction(forEmisorId = emisorId) {
     setPendingRetry(null);
@@ -310,6 +312,7 @@ function App() {
         attempt.conversationId ?? undefined,
         attempt.startNewConversation
       );
+      if (identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
       setPendingRetry(null);
       try {
         sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
@@ -327,6 +330,7 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
+      if (identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
       const definitiveClientResponse = err instanceof ChatRequestError &&
         err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
       if (definitiveClientResponse) {
@@ -373,11 +377,14 @@ function App() {
 
   async function deleteSavedDraft(id: string) {
     if (!emisorId || deletingDraftRef.current || deletingDraftId || openingDraftId) return;
+    const requestUserId = session?.user.id ?? "";
+    const requestEmisorId = emisorId;
     deletingDraftRef.current = true;
     setDeletingDraftId(id);
     setBorradoresError("");
     try {
-      await eliminarBorrador(emisorId, id);
+      await eliminarBorrador(requestEmisorId, id);
+      if (identityRef.current.userId !== requestUserId || identityRef.current.emisorId !== requestEmisorId) return;
       setBorradores((current) => current.filter((item) => item.id !== id));
       setDraftPendingDeletion((current) => current?.id === id ? null : current);
       setLines((current) => current.map((line) =>
@@ -387,7 +394,7 @@ function App() {
       ));
       if (conversationId === id) setConversationId(id);
     } catch (error) {
-      setBorradoresError(getError(error));
+      if (identityRef.current.userId === requestUserId && identityRef.current.emisorId === requestEmisorId) setBorradoresError(getError(error));
     } finally {
       deletingDraftRef.current = false;
       setDeletingDraftId(null);
@@ -396,11 +403,14 @@ function App() {
 
   async function openSavedDraft(id: string) {
     if (!emisorId || openingDraftId) return;
+    const requestUserId = session?.user.id ?? "";
+    const requestEmisorId = emisorId;
     setOpeningDraftId(id);
     setBorradoresError("");
     try {
-      const conversation = await obtenerBorrador(emisorId, id);
-      clearPendingInteraction(emisorId);
+      const conversation = await obtenerBorrador(requestEmisorId, id);
+      if (identityRef.current.userId !== requestUserId || identityRef.current.emisorId !== requestEmisorId) return;
+      clearPendingInteraction(requestEmisorId);
       setConversationId(conversation.id);
       setForceNewConversation(false);
       const restored: ChatLine[] = conversation.mensajes.map((message) => ({
@@ -417,7 +427,7 @@ function App() {
       setLines(restored);
       setActiveView("asistente");
     } catch (error) {
-      setBorradoresError(getError(error));
+      if (identityRef.current.userId === requestUserId && identityRef.current.emisorId === requestEmisorId) setBorradoresError(getError(error));
     } finally {
       setOpeningDraftId(null);
     }
@@ -742,7 +752,7 @@ function App() {
                 <p>Tu agenda personal, compartida entre todos tus emisores.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel userId={session.user.id} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
