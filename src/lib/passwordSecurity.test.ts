@@ -45,7 +45,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("acepta una contraseña no encontrada o una entrada de padding con contador cero", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF:0\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:0\r\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
