@@ -51,7 +51,16 @@ function pendingAttemptStorageKey(userId: string, emisorId: string): string {
 
 function App() {
   const [sessionReady, setSessionReady] = useState(false);
-  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(() => {
+    try { return sessionStorage.getItem("facturapp:password-recovery") === "1"; }
+    catch { return false; }
+  });
+  const [authLinkError, setAuthLinkError] = useState(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    return params.has("error_code")
+      ? "El enlace de acceso o recuperación venció o ya fue utilizado. Solicitá uno nuevo."
+      : "";
+  });
   const [session, setSession] = useState<Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]>(null);
   const [emisores, setEmisores] = useState<Emisor[]>([]);
   const [emisorId, setEmisorId] = useState("");
@@ -138,8 +147,14 @@ function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, next) => {
       if (active) {
-        if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
-        if (event === "SIGNED_OUT") setPasswordRecovery(false);
+        if (event === "PASSWORD_RECOVERY") {
+          setPasswordRecovery(true);
+          try { sessionStorage.setItem("facturapp:password-recovery", "1"); } catch { /* Optional recovery marker. */ }
+        }
+        if (event === "SIGNED_OUT") {
+          setPasswordRecovery(false);
+          try { sessionStorage.removeItem("facturapp:password-recovery"); } catch { /* Ignore unavailable storage. */ }
+        }
         setSession(next);
         setSessionReady(true);
       }
@@ -535,9 +550,12 @@ function App() {
     );
   }
   if (passwordRecovery) {
-    return <AuthScreen recoveryMode onPasswordUpdated={() => setPasswordRecovery(false)} />;
+    return <AuthScreen recoveryMode onPasswordUpdated={() => {
+      setPasswordRecovery(false);
+      try { sessionStorage.removeItem("facturapp:password-recovery"); } catch { /* Ignore unavailable storage. */ }
+    }} />;
   }
-  if (!session) return <AuthScreen />;
+  if (!session) return <AuthScreen initialError={authLinkError} />;
 
   const currentEmisor = emisores.find((e) => e.id === emisorId);
 
