@@ -20,13 +20,13 @@ function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
-export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recoveryMode?: boolean; onPasswordUpdated?: () => void }) {
+export function AuthScreen({ recoveryMode = false, initialError = "", onPasswordUpdated }: { recoveryMode?: boolean; initialError?: string; onPasswordUpdated?: () => void }) {
   const [mode, setMode] = useState<AuthMode>(recoveryMode ? "update" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -41,7 +41,11 @@ export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recove
         setPassword("");
       } else if (mode === "signup") {
         await verificarPasswordNoFiltrada(password);
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        });
         if (error) throw error;
         setPassword("");
         if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
