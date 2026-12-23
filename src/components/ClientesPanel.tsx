@@ -27,7 +27,7 @@ type FormState = {
 
 const emptyForm: FormState = { nombre: "", cuit: "", condicion_iva: "", email: "", telefono: "", notas: "" };
 
-export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
+export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false }: { userId: string; onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -38,6 +38,8 @@ export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { on
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const activeRef = useRef(true);
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
 
   async function load() {
     setLoading(true);
@@ -46,7 +48,7 @@ export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { on
       .from("clientes")
       .select("id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
       .order("nombre", { ascending: true });
-    if (!activeRef.current) return;
+    if (!activeRef.current || userIdRef.current !== userId) return;
     if (loadError) {
       setClientes([]);
       setError(loadError.code === "42P01" || loadError.code === "PGRST205"
@@ -58,9 +60,17 @@ export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { on
 
   useEffect(() => {
     activeRef.current = true;
+    setClientes([]);
+    setQuery("");
+    setForm(emptyForm);
+    setEditingId(null);
+    setShowForm(false);
+    setSaving(false);
+    setError("");
+    setNotice("");
     void load();
     return () => { activeRef.current = false; };
-  }, []);
+  }, [userId]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("es-AR");
@@ -102,6 +112,7 @@ export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { on
     const cuit = normalizarCuit(form.cuit);
     if (!nombre) { setError("Ingresá el nombre o razón social del cliente."); return; }
     if (cuit && !validarCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
+    const requestUserId = userId;
     setSaving(true);
     const payload = {
       nombre,
@@ -114,7 +125,7 @@ export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { on
     const result = editingId
       ? await supabase.from("clientes").update(payload).eq("id", editingId)
       : await supabase.from("clientes").insert(payload);
-    if (!activeRef.current) return;
+    if (!activeRef.current || userIdRef.current !== requestUserId) return;
     setSaving(false);
     if (result.error) {
       setError(result.error.code === "23505"
@@ -132,8 +143,9 @@ export function ClientesPanel({ onUseForInvoice, invoiceDisabled = false }: { on
   async function remove(client: Cliente) {
     if (!window.confirm(`¿Eliminar a ${client.nombre} de la agenda? Esta acción no se puede deshacer.`)) return;
     setError("");
+    const requestUserId = userId;
     const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id);
-    if (!activeRef.current) return;
+    if (!activeRef.current || userIdRef.current !== requestUserId) return;
     if (deleteError) setError(deleteError.message);
     else {
       setClientes((current) => current.filter((item) => item.id !== client.id));
