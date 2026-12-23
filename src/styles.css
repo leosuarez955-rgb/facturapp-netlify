@@ -1365,3 +1365,6 @@ select {
 .issuer-form button, .issuer-form .notice { grid-column: 1 / -1; }
 .issuer-form button { min-height: 44px; }
 @media (max-width: 560px) { .issuer-onboarding { padding: 17px; } .issuer-form { grid-template-columns: 1fr; } }
+
+/* Secondary action for managing additional fiscal issuers */
+.issuer-add-btn { width: 100%; margin-top: 10px; }
