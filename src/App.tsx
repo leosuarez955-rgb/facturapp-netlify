@@ -62,6 +62,7 @@ function App() {
   const [issuerForm, setIssuerForm] = useState({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
   const [savingIssuer, setSavingIssuer] = useState(false);
   const [issuerError, setIssuerError] = useState("");
+  const [showIssuerForm, setShowIssuerForm] = useState(false);
   const [sending, setSending] = useState(false);
   const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
@@ -415,11 +416,13 @@ function App() {
         condicion_iva: issuerForm.condicion_iva,
         punto_venta: Number(issuerForm.punto_venta),
       });
-      setEmisores([created]);
+      setEmisores((current) => [...current.filter((item) => item.id !== created.id), created]);
       setEmisorId(created.id);
       setScreenError("");
       setLines([]);
       setConversationId(undefined);
+      setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
+      setShowIssuerForm(false);
     } catch (error) {
       setIssuerError(getError(error));
     } finally {
@@ -480,11 +483,11 @@ function App() {
       </header>
 
       <main className="workspace">
-        {!loadingEmisores && emisores.length === 0 && (
+        {!loadingEmisores && (emisores.length === 0 || showIssuerForm) && (
           <section className="issuer-onboarding" aria-labelledby="issuer-onboarding-title">
             <div className="heading-icon"><Building2 size={20} /></div>
-            <h2 id="issuer-onboarding-title">Completá los datos de quien factura</h2>
-            <p>Estos datos identifican al titular de la cuenta. Se guardarán vinculados a tu usuario.</p>
+            <h2 id="issuer-onboarding-title">{emisores.length ? "Agregar otro emisor" : "Completá los datos de quien factura"}</h2>
+            <p>{emisores.length ? "Incorporá otra empresa o actividad a esta cuenta. Cada emisor tendrá sus propios comprobantes y conversaciones." : "Estos datos identifican al titular de la cuenta. Se guardarán vinculados a tu usuario."}</p>
             <form onSubmit={submitIssuer} className="issuer-form">
               <label>CUIT del titular
                 <input value={issuerForm.cuit} onChange={(e) => setIssuerForm((v) => ({ ...v, cuit: e.target.value }))} inputMode="numeric" autoComplete="off" placeholder="11 dígitos, sin guiones" maxLength={13} required />
@@ -503,6 +506,7 @@ function App() {
               {issuerError && <div className="notice error" role="alert">{issuerError}</div>}
               <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : "Guardar datos fiscales"}</button>
             </form>
+            {emisores.length > 0 && <button type="button" className="outline-btn" onClick={() => { setShowIssuerForm(false); setIssuerError(""); }}>Cancelar</button>}
             <small>Ingresá los datos reales del titular. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
           </section>
         )}
@@ -542,6 +546,11 @@ function App() {
                 <option value="">Sin emisores disponibles</option>
               )}
             </select>
+          )}
+          {emisores.length > 0 && !showIssuerForm && (
+            <button type="button" className="outline-btn issuer-add-btn" onClick={() => { setIssuerError(""); setShowIssuerForm(true); }}>
+              Agregar otro emisor
+            </button>
           )}
 
           {currentEmisor && (
