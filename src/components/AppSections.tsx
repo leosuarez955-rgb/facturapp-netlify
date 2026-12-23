@@ -74,7 +74,7 @@ export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recove
         <h1>Facturapp</h1>
         <p className="muted">Prepará tus comprobantes y organizá tu información fiscal de manera sencilla.</p>
 
-        <div className="auth-tabs">
+        {!recoveryMode && <div className="auth-tabs">
           <button
             type="button"
             className={mode === "login" ? "active" : ""}
@@ -99,7 +99,7 @@ export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recove
           >
             Crear cuenta
           </button>
-        </div>
+        </div>}
 
         <form onSubmit={submit} className="form-stack">
           <label>
@@ -165,7 +165,7 @@ export function AuthScreen({ recoveryMode = false, onPasswordUpdated }: { recove
             Olvidé mi contraseña
           </button>
         )}
-        {(mode === "reset" || mode === "update") && !message && (
+        {(mode === "reset" || (mode === "update" && !recoveryMode)) && !message && (
           <button type="button" className="text-btn" onClick={() => setMode("login")}>
             Volver a ingresar
           </button>
