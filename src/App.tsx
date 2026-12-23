@@ -591,6 +591,10 @@ function App() {
             type="button"
             className="outline-btn"
             onClick={() => {
+              if (pendingRetry) {
+                setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra operación.");
+                return;
+              }
               clearPendingInteraction();
               setLines([]);
               setConversationId(undefined);
