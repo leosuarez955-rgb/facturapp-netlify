@@ -9,23 +9,24 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { configReady, supabase } from "../lib/supabase";
+import { verificarPasswordNoFiltrada } from "../lib/passwordSecurity";
 import { numeroARS, textoSeguro } from "../lib/chat";
 import { camposFaltantesUnicos } from "../lib/draftStatus";
 import type { FacturaEmitida, RespuestaChat } from "../lib/chat";
 
-type AuthMode = "login" | "signup" | "reset";
+type AuthMode = "login" | "signup" | "reset" | "update";
 
 function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
-export function AuthScreen() {
-  const [mode, setMode] = useState<AuthMode>("login");
+export function AuthScreen({ recoveryMode = false, initialError = "", onPasswordUpdated }: { recoveryMode?: boolean; initialError?: string; onPasswordUpdated?: () => void }) {
+  const [mode, setMode] = useState<AuthMode>(recoveryMode ? "update" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -37,16 +38,28 @@ export function AuthScreen() {
       if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
+        setPassword("");
       } else if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        await verificarPasswordNoFiltrada(password);
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        });
         if (error) throw error;
+        setPassword("");
         if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
-      } else {
+      } else if (mode === "reset") {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin,
         });
         if (error) throw error;
         setMessage("Si el correo está registrado, recibirás instrucciones para recuperar el acceso.");
+      } else {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        setPassword("");
+        setMessage("La contraseña se actualizó correctamente. Ya podés continuar.");
       }
     } catch (err) {
       setError(getError(err));
@@ -65,12 +78,13 @@ export function AuthScreen() {
         <h1>Facturapp</h1>
         <p className="muted">Prepará tus comprobantes y organizá tu información fiscal de manera sencilla.</p>
 
-        <div className="auth-tabs">
+        {!recoveryMode && <div className="auth-tabs">
           <button
             type="button"
             className={mode === "login" ? "active" : ""}
             onClick={() => {
               setMode("login");
+              setPassword("");
               setError("");
               setMessage("");
             }}
@@ -82,38 +96,44 @@ export function AuthScreen() {
             className={mode === "signup" ? "active" : ""}
             onClick={() => {
               setMode("signup");
+              setPassword("");
               setError("");
               setMessage("");
             }}
           >
             Crear cuenta
           </button>
-        </div>
+        </div>}
 
         <form onSubmit={submit} className="form-stack">
-          <label>
-            Correo electrónico
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="titular@estudio.com.ar"
-            />
-          </label>
+          {mode !== "update" && (
+            <label>
+              Correo electrónico
+              <input
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder="titular@estudio.com.ar"
+              />
+            </label>
+          )}
           {mode !== "reset" && (
             <label>
-              Contraseña
+              {mode === "update" ? "Nueva contraseña" : "Contraseña"}
               <input
                 type="password"
                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={6}
+                minLength={mode === "signup" || mode === "update" ? 12 : 6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </label>
+          )}
+          {(mode === "signup" || mode === "update") && (
+            <p className="muted">Usá al menos 12 caracteres. {mode === "signup" ? "Antes de crear la cuenta verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio." : "Elegí una contraseña única que no uses en otros servicios."}</p>
           )}
           {error && (
             <div className="notice error">
@@ -127,10 +147,15 @@ export function AuthScreen() {
               <span>{message}</span>
             </div>
           )}
-          <button className="primary-btn full" disabled={busy || !configReady}>
-            {busy ? <LoaderCircle className="spin" size={18} /> : null}
-            {mode === "login" ? "Ingresar al portal" : mode === "signup" ? "Crear cuenta" : "Enviar instrucciones"}
-          </button>
+          {!(mode === "update" && message) && (
+            <button className="primary-btn full" disabled={busy || !configReady}>
+              {busy ? <LoaderCircle className="spin" size={18} /> : null}
+              {mode === "login" ? "Ingresar al portal" : mode === "signup" ? "Crear cuenta" : mode === "reset" ? "Enviar instrucciones" : "Actualizar contraseña"}
+            </button>
+          )}
+          {mode === "update" && message && (
+            <button type="button" className="primary-btn full" onClick={onPasswordUpdated}>Continuar a Facturapp</button>
+          )}
         </form>
 
         {mode === "login" && (
@@ -146,14 +171,14 @@ export function AuthScreen() {
             Olvidé mi contraseña
           </button>
         )}
-        {mode === "reset" && (
+        {(mode === "reset" || (mode === "update" && !recoveryMode)) && !message && (
           <button type="button" className="text-btn" onClick={() => setMode("login")}>
             Volver a ingresar
           </button>
         )}
 
         <div className="security-note">
-          <ShieldCheck size={16} /> Acceso protegido por Supabase Auth
+          <ShieldCheck size={16} /> Supabase Auth gestiona el acceso; Facturapp no almacena contraseñas.
         </div>
       </section>
     </main>

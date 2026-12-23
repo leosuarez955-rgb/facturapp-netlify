@@ -27,7 +27,7 @@ Frontend React + Vite para ayudar a monotributistas, profesionales independiente
 - La tabla `clientes` existe con RLS y políticas por titularidad del emisor. La auditoría detectó permisos excesivos de `TRUNCATE`, `REFERENCES` y `TRIGGER`; las correcciones están versionadas en `20261221142849` y `20261221142850`, pero todavía no se aplicaron.
 - `emitir-factura` v45 figura ACTIVE, pero está bloqueada por una condición fija que responde HTTP 423 antes de consultar emisores o servicios ARCA. No existe una variable de entorno que pueda habilitarla. No quitar ese bloqueo.
 - `verificar-pendientes` v13 está ACTIVE y el cron se ejecuta cada 10 minutos. Al momento de la auditoría no hay comprobantes en estado `pendiente_verificacion`.
-- La protección de Supabase Auth contra contraseñas filtradas está deshabilitada. La extensión `pg_net` está en `public`; no moverla sin revisar sus dependencias con `pg_cron`.
+- La protección nativa de Supabase Auth contra contraseñas filtradas está deshabilitada en el plan Free. El registro del frontend incorpora una comprobación adicional gratuita con Pwned Passwords de Have I Been Pwned mediante k-anonymity: calcula SHA-1 localmente, envía solo los primeros 5 caracteres del hash con `Add-Padding: true` y compara el sufijo en el navegador. Si el servicio no responde, el registro se bloquea; no se guarda ni se envía la contraseña a HIBP. Supabase Auth sigue siendo el único responsable de almacenar el hash bcrypt con salt. Esta comprobación cubre el alta nueva, no reevalúa cuentas existentes ni cambios de contraseña realizados fuera de este formulario. La extensión `pg_net` está en `public`; no moverla sin revisar sus dependencias con `pg_cron`.
 
 ## Migraciones y reproducibilidad
 
@@ -52,3 +52,12 @@ El repositorio todavía no contiene el historial completo de migraciones anterio
 5. Revisar la ubicación de `pg_net` sin interrumpir el cron.
 
 La emisión ante ARCA permanece bloqueada. No retirar el bloqueo hard-coded de `emitir-factura`.
+
+
+## Seguridad de contraseñas
+
+- Facturapp nunca persiste contraseñas en sus propias tablas, logs ni almacenamiento de archivos.
+- Supabase Auth almacena únicamente hashes bcrypt con salt aleatorio; no guarda contraseñas en texto claro.
+- El formulario de registro exige 12 caracteres como mínimo y consulta Pwned Passwords con el esquema de prefijo SHA-1 de 5 caracteres (k-anonymity) y padding. La contraseña completa permanece en el navegador hasta enviarse directamente a Supabase Auth para el alta.
+- La verificación se ejecuta solo al crear una cuenta. Si Have I Been Pwned no está disponible, el alta desde la interfaz no continúa. Esta comprobación en el navegador mejora el flujo normal, pero puede omitirse si alguien llama directamente a la API pública de Auth; no equivale a un control server-side. Para exigir los 12 caracteres también a nivel de servidor, falta configurar `Minimum password length = 12` en Supabase Dashboard → Authentication → Sign In / Providers → Email. El listado de contraseñas filtradas no es exhaustivo y no sustituye una contraseña larga, única y aleatoria.
+- La protección nativa de Supabase Auth contra contraseñas filtradas sigue siendo una función Pro. No se contrató ni se habilitó ningún plan pago.

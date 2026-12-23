@@ -6,7 +6,6 @@ import { normalizarCuit, validarCuit } from "../lib/cuit";
 
 type Cliente = {
   id: string;
-  emisor_id: string;
   nombre: string;
   cuit: string | null;
   condicion_iva: string | null;
@@ -28,7 +27,7 @@ type FormState = {
 
 const emptyForm: FormState = { nombre: "", cuit: "", condicion_iva: "", email: "", telefono: "", notas: "" };
 
-export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = false }: { emisorId: string; onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
+export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false }: { userId: string; onUseForInvoice: (client: Pick<Cliente, "nombre" | "cuit" | "condicion_iva">) => void; invoiceDisabled?: boolean }) {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -38,18 +37,20 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const emisorIdRef = useRef(emisorId);
-  emisorIdRef.current = emisorId;
+  const activeRef = useRef(true);
+  const operationEpochRef = useRef(0);
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
 
-  async function load(isCurrent: () => boolean = () => emisorIdRef.current === emisorId) {
+  async function load() {
+    const requestEpoch = operationEpochRef.current;
     setLoading(true);
     setError("");
     const { data, error: loadError } = await supabase
       .from("clientes")
-      .select("id,emisor_id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
-      .eq("emisor_id", emisorId)
+      .select("id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
       .order("nombre", { ascending: true });
-    if (!isCurrent() || emisorIdRef.current !== emisorId) return;
+    if (!activeRef.current || operationEpochRef.current !== requestEpoch || userIdRef.current !== userId) return;
     if (loadError) {
       setClientes([]);
       setError(loadError.code === "42P01" || loadError.code === "PGRST205"
@@ -60,17 +61,22 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   }
 
   useEffect(() => {
-    let active = true;
+    const effectEpoch = ++operationEpochRef.current;
+    activeRef.current = true;
     setClientes([]);
     setQuery("");
     setForm(emptyForm);
     setEditingId(null);
     setShowForm(false);
     setSaving(false);
+    setError("");
     setNotice("");
-    void load(() => active && emisorIdRef.current === emisorId);
-    return () => { active = false; };
-  }, [emisorId]);
+    void load();
+    return () => {
+      activeRef.current = false;
+      if (operationEpochRef.current === effectEpoch) operationEpochRef.current += 1;
+    };
+  }, [userId]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("es-AR");
@@ -112,9 +118,10 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
     const cuit = normalizarCuit(form.cuit);
     if (!nombre) { setError("Ingresá el nombre o razón social del cliente."); return; }
     if (cuit && !validarCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
+    const requestUserId = userId;
+    const requestEpoch = operationEpochRef.current;
     setSaving(true);
     const payload = {
-      emisor_id: emisorId,
       nombre,
       cuit: cuit || null,
       condicion_iva: form.condicion_iva || null,
@@ -123,13 +130,13 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
       notas: form.notas.trim() || null,
     };
     const result = editingId
-      ? await supabase.from("clientes").update(payload).eq("id", editingId).eq("emisor_id", emisorId)
+      ? await supabase.from("clientes").update(payload).eq("id", editingId)
       : await supabase.from("clientes").insert(payload);
-    if (emisorIdRef.current !== emisorId) return;
+    if (!activeRef.current || operationEpochRef.current !== requestEpoch || userIdRef.current !== requestUserId) return;
     setSaving(false);
     if (result.error) {
       setError(result.error.code === "23505"
-        ? "Ya existe un cliente con ese CUIT para este emisor."
+        ? "Ya existe un cliente con ese CUIT en tu agenda."
         : result.error.message);
       return;
     }
@@ -143,8 +150,10 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
   async function remove(client: Cliente) {
     if (!window.confirm(`¿Eliminar a ${client.nombre} de la agenda? Esta acción no se puede deshacer.`)) return;
     setError("");
-    const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id).eq("emisor_id", emisorId);
-    if (emisorIdRef.current !== emisorId) return;
+    const requestUserId = userId;
+    const requestEpoch = operationEpochRef.current;
+    const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id);
+    if (!activeRef.current || operationEpochRef.current !== requestEpoch || userIdRef.current !== requestUserId) return;
     if (deleteError) setError(deleteError.message);
     else {
       setClientes((current) => current.filter((item) => item.id !== client.id));
@@ -158,7 +167,7 @@ export function ClientesPanel({ emisorId, onUseForInvoice, invoiceDisabled = fal
         <label className="clients-search"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nombre, CUIT o contacto" /></label>
         <button type="button" className="primary-btn clients-add" onClick={startNew}><UserPlus size={16} /> Nuevo cliente</button>
       </div>
-      <p className="clients-source-note">Los datos se cargan manualmente. Facturapp no consulta ni completa identidades fiscales por fuentes de terceros.</p>
+      <p className="clients-source-note">Los datos se guardan en tu cuenta y están disponibles para todos tus emisores. Facturapp no consulta ni completa identidades fiscales por fuentes de terceros.</p>
       {notice && <div className="notice success">{notice}</div>}
       {error && <div className="notice error"><CircleAlert size={17} />{error}</div>}
       {showForm && (
