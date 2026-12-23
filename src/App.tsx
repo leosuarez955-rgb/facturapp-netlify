@@ -55,7 +55,7 @@ function App() {
     try { return sessionStorage.getItem("facturapp:password-recovery") === "1"; }
     catch { return false; }
   });
-  const [authLinkError, setAuthLinkError] = useState(() => {
+  const [authLinkError] = useState(() => {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     return params.has("error_code")
       ? "El enlace de acceso o recuperación venció o ya fue utilizado. Solicitá uno nuevo."
