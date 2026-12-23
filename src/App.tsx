@@ -77,6 +77,7 @@ function App() {
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
   const deletingDraftRef = useRef(false);
+  const draftOperationEpochRef = useRef(0);
   const [draftsReload, setDraftsReload] = useState(0);
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -153,6 +154,11 @@ function App() {
     setConversationId(undefined);
     setForceNewConversation(false);
     setPendingRetry(null);
+    setOpeningDraftId(null);
+    setDeletingDraftId(null);
+    setDraftPendingDeletion(null);
+    draftOperationEpochRef.current += 1;
+    deletingDraftRef.current = false;
     setFacturas([]);
     setBorradores([]);
     setHistoryError("");
@@ -231,6 +237,14 @@ function App() {
       active = false;
     };
   }, [session?.access_token, emisorId, forceNewConversation]);
+
+  useEffect(() => {
+    draftOperationEpochRef.current += 1;
+    deletingDraftRef.current = false;
+    setOpeningDraftId(null);
+    setDeletingDraftId(null);
+    setDraftPendingDeletion(null);
+  }, [session?.user.id, emisorId]);
 
   useEffect(() => {
     setBorradores([]);
@@ -389,6 +403,7 @@ function App() {
     if (!emisorId || deletingDraftRef.current || deletingDraftId || openingDraftId) return;
     const requestUserId = session?.user.id ?? "";
     const requestEmisorId = emisorId;
+    const requestEpoch = draftOperationEpochRef.current;
     deletingDraftRef.current = true;
     setDeletingDraftId(id);
     setBorradoresError("");
@@ -406,8 +421,10 @@ function App() {
     } catch (error) {
       if (identityRef.current.userId === requestUserId && identityRef.current.emisorId === requestEmisorId) setBorradoresError(getError(error));
     } finally {
-      deletingDraftRef.current = false;
-      setDeletingDraftId(null);
+      if (draftOperationEpochRef.current === requestEpoch) {
+        deletingDraftRef.current = false;
+        setDeletingDraftId(null);
+      }
     }
   }
 
@@ -419,6 +436,7 @@ function App() {
     }
     const requestUserId = session?.user.id ?? "";
     const requestEmisorId = emisorId;
+    const requestEpoch = draftOperationEpochRef.current;
     setOpeningDraftId(id);
     setBorradoresError("");
     try {
@@ -442,7 +460,7 @@ function App() {
     } catch (error) {
       if (identityRef.current.userId === requestUserId && identityRef.current.emisorId === requestEmisorId) setBorradoresError(getError(error));
     } finally {
-      setOpeningDraftId(null);
+      if (draftOperationEpochRef.current === requestEpoch) setOpeningDraftId(null);
     }
   }
   async function submitIssuer(event: FormEvent<HTMLFormElement>) {
