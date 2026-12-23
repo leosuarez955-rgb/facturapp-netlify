@@ -78,6 +78,7 @@ function App() {
   const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
   const deletingDraftRef = useRef(false);
   const draftOperationEpochRef = useRef(0);
+  const chatOperationEpochRef = useRef(0);
   const [draftsReload, setDraftsReload] = useState(0);
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -240,6 +241,9 @@ function App() {
 
   useEffect(() => {
     draftOperationEpochRef.current += 1;
+    chatOperationEpochRef.current += 1;
+    sendingRef.current = false;
+    setSending(false);
     deletingDraftRef.current = false;
     setOpeningDraftId(null);
     setDeletingDraftId(null);
@@ -313,6 +317,7 @@ function App() {
     }
 
     // Lock synchronously before any asynchronous work; persist the exact request before fetch.
+    const requestEpoch = chatOperationEpochRef.current;
     sendingRef.current = true;
     setDraft("");
     setSending(true);
@@ -333,7 +338,7 @@ function App() {
         attempt.conversationId ?? undefined,
         attempt.startNewConversation
       );
-      if (identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
+      if (requestEpoch !== chatOperationEpochRef.current || identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
       setPendingRetry(null);
       try {
         sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
@@ -351,7 +356,7 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
-      if (identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
+      if (requestEpoch !== chatOperationEpochRef.current || identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
       const definitiveClientResponse = err instanceof ChatRequestError &&
         err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
       if (definitiveClientResponse) {
@@ -369,8 +374,11 @@ function App() {
       setDraft(attempt.message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      // An older request must not unlock or change the loading state of a newer identity.
+      if (requestEpoch === chatOperationEpochRef.current) {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
   }
   function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
