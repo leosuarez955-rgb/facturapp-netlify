@@ -38,10 +38,12 @@ export function AuthScreen() {
       if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
+        setPassword("");
       } else if (mode === "signup") {
         await verificarPasswordNoFiltrada(password);
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
         if (error) throw error;
+        setPassword("");
         if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -73,6 +75,7 @@ export function AuthScreen() {
             className={mode === "login" ? "active" : ""}
             onClick={() => {
               setMode("login");
+              setPassword("");
               setError("");
               setMessage("");
             }}
@@ -84,6 +87,7 @@ export function AuthScreen() {
             className={mode === "signup" ? "active" : ""}
             onClick={() => {
               setMode("signup");
+              setPassword("");
               setError("");
               setMessage("");
             }}
