@@ -705,10 +705,10 @@ function App() {
               <div className="heading-icon"><Users size={19} /></div>
               <div>
                 <h2>Agenda de clientes</h2>
-                <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
+                <p>Tu agenda personal, compartida entre todos tus emisores.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            {emisorId ? <ClientesPanel onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
           </section>
         )}
         {activeView === "historial" && (
