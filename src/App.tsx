@@ -51,6 +51,7 @@ function pendingAttemptStorageKey(userId: string, emisorId: string): string {
 
 function App() {
   const [sessionReady, setSessionReady] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [session, setSession] = useState<Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]>(null);
   const [emisores, setEmisores] = useState<Emisor[]>([]);
   const [emisorId, setEmisorId] = useState("");
@@ -130,11 +131,15 @@ function App() {
         setSession(data.session);
         setSessionReady(true);
       }
+    }).catch(() => {
+      if (active) setSessionReady(true);
     });
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => {
+    } = supabase.auth.onAuthStateChange((event, next) => {
       if (active) {
+        if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
+        if (event === "SIGNED_OUT") setPasswordRecovery(false);
         setSession(next);
         setSessionReady(true);
       }
@@ -500,7 +505,11 @@ function App() {
   }
 
   async function logout() {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setScreenError("No se pudo cerrar la sesión. Comprobá tu conexión e intentá nuevamente.");
+      return;
+    }
     setLines([]);
     setConversationId(undefined);
     setForceNewConversation(false);
@@ -523,6 +532,9 @@ function App() {
         </section>
       </div>
     );
+  }
+  if (passwordRecovery) {
+    return <AuthScreen recoveryMode onPasswordUpdated={() => setPasswordRecovery(false)} />;
   }
   if (!session) return <AuthScreen />;
 
