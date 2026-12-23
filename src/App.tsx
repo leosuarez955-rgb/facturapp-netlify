@@ -136,14 +136,30 @@ function App() {
   }, []);
 
   useEffect(() => {
+    // A different account must never inherit the previous account's issuer or workspace state.
+    setEmisores([]);
+    setEmisorId("");
+    setLines([]);
+    setDraft("");
+    setConversationId(undefined);
+    setForceNewConversation(false);
+    setPendingRetry(null);
+    setFacturas([]);
+    setBorradores([]);
+    setHistoryError("");
+    setBorradoresError("");
+    setScreenError("");
+    setLoadingFacturas(false);
+    setLoadingBorradores(false);
+    setActiveView("asistente");
+
     if (!configReady || !session) {
-      setEmisores([]);
-      setEmisorId("");
+      setLoadingEmisores(false);
+      setLoading(false);
       return;
     }
     let active = true;
     setLoadingEmisores(true);
-    setScreenError("");
     listarEmisores()
       .then((items) => {
         if (!active) return;
@@ -162,7 +178,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [session?.access_token]);
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!configReady || !session || !emisorId || forceNewConversation) return;
