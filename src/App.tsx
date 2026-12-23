@@ -510,6 +510,7 @@ function App() {
       setScreenError("No se pudo cerrar la sesión. Comprobá tu conexión e intentá nuevamente.");
       return;
     }
+    clearPendingInteraction();
     setLines([]);
     setConversationId(undefined);
     setForceNewConversation(false);
