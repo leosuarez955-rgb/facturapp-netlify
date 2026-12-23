@@ -155,7 +155,6 @@ function App() {
 
     if (!configReady || !session) {
       setLoadingEmisores(false);
-      setLoading(false);
       return;
     }
     let active = true;
