@@ -38,17 +38,19 @@ export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const activeRef = useRef(true);
+  const operationEpochRef = useRef(0);
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
 
   async function load() {
+    const requestEpoch = operationEpochRef.current;
     setLoading(true);
     setError("");
     const { data, error: loadError } = await supabase
       .from("clientes")
       .select("id,nombre,cuit,condicion_iva,email,telefono,notas,created_at,updated_at")
       .order("nombre", { ascending: true });
-    if (!activeRef.current || userIdRef.current !== userId) return;
+    if (!activeRef.current || operationEpochRef.current !== requestEpoch || userIdRef.current !== userId) return;
     if (loadError) {
       setClientes([]);
       setError(loadError.code === "42P01" || loadError.code === "PGRST205"
@@ -59,6 +61,7 @@ export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false
   }
 
   useEffect(() => {
+    const effectEpoch = ++operationEpochRef.current;
     activeRef.current = true;
     setClientes([]);
     setQuery("");
@@ -69,7 +72,10 @@ export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false
     setError("");
     setNotice("");
     void load();
-    return () => { activeRef.current = false; };
+    return () => {
+      activeRef.current = false;
+      if (operationEpochRef.current === effectEpoch) operationEpochRef.current += 1;
+    };
   }, [userId]);
 
   const filtered = useMemo(() => {
@@ -113,6 +119,7 @@ export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false
     if (!nombre) { setError("Ingresá el nombre o razón social del cliente."); return; }
     if (cuit && !validarCuit(cuit)) { setError("El CUIT no es válido. Revisá los 11 dígitos y el dígito verificador."); return; }
     const requestUserId = userId;
+    const requestEpoch = operationEpochRef.current;
     setSaving(true);
     const payload = {
       nombre,
@@ -125,7 +132,7 @@ export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false
     const result = editingId
       ? await supabase.from("clientes").update(payload).eq("id", editingId)
       : await supabase.from("clientes").insert(payload);
-    if (!activeRef.current || userIdRef.current !== requestUserId) return;
+    if (!activeRef.current || operationEpochRef.current !== requestEpoch || userIdRef.current !== requestUserId) return;
     setSaving(false);
     if (result.error) {
       setError(result.error.code === "23505"
@@ -144,8 +151,9 @@ export function ClientesPanel({ userId, onUseForInvoice, invoiceDisabled = false
     if (!window.confirm(`¿Eliminar a ${client.nombre} de la agenda? Esta acción no se puede deshacer.`)) return;
     setError("");
     const requestUserId = userId;
+    const requestEpoch = operationEpochRef.current;
     const { error: deleteError } = await supabase.from("clientes").delete().eq("id", client.id);
-    if (!activeRef.current || userIdRef.current !== requestUserId) return;
+    if (!activeRef.current || operationEpochRef.current !== requestEpoch || userIdRef.current !== requestUserId) return;
     if (deleteError) setError(deleteError.message);
     else {
       setClientes((current) => current.filter((item) => item.id !== client.id));
