@@ -79,6 +79,7 @@ function App() {
   const deletingDraftRef = useRef(false);
   const draftOperationEpochRef = useRef(0);
   const chatOperationEpochRef = useRef(0);
+  const accountOperationEpochRef = useRef(0);
   const [draftsReload, setDraftsReload] = useState(0);
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -144,6 +145,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    accountOperationEpochRef.current += 1;
     // A different account must never inherit the previous account's issuer or workspace state.
     setEmisores([]);
     setEmisorId("");
@@ -475,11 +477,12 @@ function App() {
     event.preventDefault();
     if (savingIssuer || !session?.user.id) return;
     const requestUserId = session.user.id;
+    const requestAccountEpoch = accountOperationEpochRef.current;
     setSavingIssuer(true);
     setIssuerError("");
     try {
       const created = await crearEmisor({ cuit: issuerForm.cuit, razon_social: issuerForm.razon_social.trim(), condicion_iva: issuerForm.condicion_iva, punto_venta: Number(issuerForm.punto_venta) });
-      if (identityRef.current.userId !== requestUserId) return;
+      if (accountOperationEpochRef.current !== requestAccountEpoch || identityRef.current.userId !== requestUserId) return;
       setEmisores((current) => current.some((item) => item.id === created.id) ? current : [...current, created]);
       setEmisorId(created.id);
       setScreenError("");
@@ -487,9 +490,9 @@ function App() {
       setLines([]);
       setConversationId(undefined);
     } catch (error) {
-      if (identityRef.current.userId === requestUserId) setIssuerError(getError(error));
+      if (accountOperationEpochRef.current === requestAccountEpoch && identityRef.current.userId === requestUserId) setIssuerError(getError(error));
     } finally {
-      if (identityRef.current.userId === requestUserId) setSavingIssuer(false);
+      if (accountOperationEpochRef.current === requestAccountEpoch && identityRef.current.userId === requestUserId) setSavingIssuer(false);
     }
   }
 
