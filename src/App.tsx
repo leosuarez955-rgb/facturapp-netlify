@@ -353,6 +353,10 @@ function App() {
     }
   }
   function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    if (pendingRetry) {
+      setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra factura.");
+      return;
+    }
     if (sendingRef.current) {
       setScreenError("Esperá a que termine la respuesta actual antes de iniciar una factura desde la agenda.");
       return;
@@ -367,7 +371,6 @@ function App() {
       details,
       "No inventes ni completes los campos pendientes. Pedime en un solo mensaje todos los datos que falten para poder preparar el borrador: CUIT válido cuando corresponda, condición frente al IVA, descripción concreta del bien o servicio e importe total. Conservá el nombre y cualquier otro dato que sí esté informado. No digas que vas a emitir o enviar el comprobante.",
     ].join("\n\n");
-    clearPendingInteraction();
     setLines([]);
     setConversationId(undefined);
     setForceNewConversation(true);
@@ -403,6 +406,10 @@ function App() {
 
   async function openSavedDraft(id: string) {
     if (!emisorId || openingDraftId) return;
+    if (pendingRetry) {
+      setBorradoresError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de abrir otro borrador.");
+      return;
+    }
     const requestUserId = session?.user.id ?? "";
     const requestEmisorId = emisorId;
     setOpeningDraftId(id);
@@ -410,7 +417,6 @@ function App() {
     try {
       const conversation = await obtenerBorrador(requestEmisorId, id);
       if (identityRef.current.userId !== requestUserId || identityRef.current.emisorId !== requestEmisorId) return;
-      clearPendingInteraction(requestEmisorId);
       setConversationId(conversation.id);
       setForceNewConversation(false);
       const restored: ChatLine[] = conversation.mensajes.map((message) => ({
@@ -433,7 +439,6 @@ function App() {
     }
   }
   async function logout() {
-    clearPendingInteraction();
     await supabase.auth.signOut();
     setLines([]);
     setConversationId(undefined);
@@ -500,13 +505,13 @@ function App() {
             <select
               value={emisorId}
               onChange={(e) => {
-                clearPendingInteraction();
+                setPendingRetry(null);
                 setEmisorId(e.target.value);
                 setLines([]);
                 setConversationId(undefined);
                 setForceNewConversation(false);
               }}
-              disabled={!emisores.length}
+              disabled={!emisores.length || sending}
               aria-label="Seleccionar emisor"
             >
               {emisores.length ? (
