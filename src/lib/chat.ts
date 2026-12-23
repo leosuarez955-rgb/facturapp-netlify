@@ -127,6 +127,13 @@ async function post(body: Record<string, unknown>): Promise<Record<string, unkno
   return record;
 }
 
+export async function crearEmisor(input: { cuit: string; razon_social: string; condicion_iva: string; punto_venta: number }): Promise<Emisor> {
+  const data = await post({ action: "crear_emisor", ...input });
+  const record = asRecord(data.emisor);
+  if (!record || typeof record.id !== "string") throw new Error("El servicio no devolvió el perfil fiscal creado.");
+  return record as unknown as Emisor;
+}
+
 export async function listarEmisores(): Promise<Emisor[]> {
   const data = await post({ action: "listar_emisores" });
   if (!Array.isArray(data.emisores)) throw new Error("El servicio devolvió una lista de emisores inesperada.");
