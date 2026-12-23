@@ -714,12 +714,24 @@ function App() {
                 type="button"
                 className="text-btn"
                 onClick={() => {
+                  const requestUserId = session?.user.id ?? "";
+                  const requestEpoch = accountOperationEpochRef.current;
+                  if (!requestUserId) return;
                   setScreenError("");
                   setLoadingEmisores(true);
                   listarEmisores()
-                    .then(setEmisores)
-                    .catch((e) => setScreenError(getError(e)))
-                    .finally(() => setLoadingEmisores(false));
+                    .then((items) => {
+                      if (accountOperationEpochRef.current === requestEpoch && identityRef.current.userId === requestUserId) {
+                        setEmisores(items);
+                        setEmisorId((current) => (items.some((issuer) => issuer.id === current) ? current : items[0]?.id ?? ""));
+                      }
+                    })
+                    .catch((e) => {
+                      if (accountOperationEpochRef.current === requestEpoch && identityRef.current.userId === requestUserId) setScreenError(getError(e));
+                    })
+                    .finally(() => {
+                      if (accountOperationEpochRef.current === requestEpoch && identityRef.current.userId === requestUserId) setLoadingEmisores(false);
+                    });
                 }}
               >
                 Reintentar
