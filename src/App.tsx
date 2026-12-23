@@ -136,7 +136,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!session) {
+    if (!configReady || !session) {
       setEmisores([]);
       setEmisorId("");
       return;
@@ -165,7 +165,7 @@ function App() {
   }, [session?.access_token]);
 
   useEffect(() => {
-    if (!session || !emisorId || forceNewConversation) return;
+    if (!configReady || !session || !emisorId || forceNewConversation) return;
     if (skipNextConversationRestoreRef.current) {
       skipNextConversationRestoreRef.current = false;
       return;
@@ -209,7 +209,7 @@ function App() {
   }, [session?.access_token, emisorId, forceNewConversation]);
 
   useEffect(() => {
-    if (activeView !== "borradores" || !emisorId) return;
+    if (!configReady || activeView !== "borradores" || !emisorId) return;
     let active = true;
     setLoadingBorradores(true);
     setBorradoresError("");
@@ -221,7 +221,7 @@ function App() {
   }, [activeView, emisorId, draftsReload]);
 
   useEffect(() => {
-    if (activeView !== "historial" || !emisorId) return;
+    if (!configReady || activeView !== "historial" || !emisorId) return;
     let active = true;
     setLoadingFacturas(true);
     setHistoryError("");
@@ -246,7 +246,7 @@ function App() {
 
   async function send(textOverride?: string, startNewConversation = false, retryAttempt?: PendingChatAttempt, sendAsNew = false) {
     const message = (textOverride ?? draft).trim();
-    if (!message || !emisorId || !session?.user.id || sendingRef.current) return;
+    if (!configReady || !message || !emisorId || !session?.user.id || sendingRef.current) return;
     if (pendingRetry && !retryAttempt && !sendAsNew) {
       setScreenError("Hay un intento cuyo resultado no se pudo confirmar. Elegí Reintentar o Enviar como nuevo.");
       return;
