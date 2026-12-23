@@ -15,7 +15,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { supabase } from "./lib/supabase";
+import { configReady, supabase } from "./lib/supabase";
 import { ChatRequestError, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
@@ -411,6 +411,17 @@ function App() {
     return (
       <div className="loading-screen">
         <LoaderCircle className="spin" size={26} /> Cargando entorno fiscal…
+      </div>
+    );
+  }
+  if (!configReady) {
+    return (
+      <div className="loading-screen">
+        <section role="alert" aria-live="polite">
+          <h1>Entorno de prueba sin backend aislado</h1>
+          <p>Por seguridad, Facturapp bloqueó la conexión porque este sitio no tiene credenciales de un proyecto Supabase de pruebas. Configurá un proyecto separado para habilitar el preview.</p>
+          <p>No se enviaron solicitudes ni datos al backend de producción.</p>
+        </section>
       </div>
     );
   }
