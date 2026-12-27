@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INVALID_SUPABASE_URL,
+  PREVIEW_SUPABASE_URL,
   PRODUCTION_NETLIFY_HOST,
   PRODUCTION_SUPABASE_URL,
   resolveBackendConfig,
@@ -31,16 +32,26 @@ describe("resolveBackendConfig", () => {
     expect(result.chatApiUrl).toBe("");
   });
 
-  it("allows a separate Supabase project on a preview hostname", () => {
-    const stagingUrl = "https://staging-project.supabase.co";
+  it("allows only the approved staging project on a preview hostname", () => {
     const result = resolveBackendConfig({
       hostname: "deploy-preview-10--factur4pp.netlify.app",
-      supabaseUrl: stagingUrl,
+      supabaseUrl: PREVIEW_SUPABASE_URL,
       anonKey,
     });
     expect(result.configReady).toBe(true);
-    expect(result.supabaseUrl).toBe(stagingUrl);
-    expect(result.chatApiUrl).toBe(`${stagingUrl}/functions/v1/chat-api`);
+    expect(result.supabaseUrl).toBe(PREVIEW_SUPABASE_URL);
+    expect(result.chatApiUrl).toBe(`${PREVIEW_SUPABASE_URL}/functions/v1/chat-api`);
+  });
+
+  it("rejects an arbitrary non-production Supabase project on a preview hostname", () => {
+    const result = resolveBackendConfig({
+      hostname: "deploy-preview-10--factur4pp.netlify.app",
+      supabaseUrl: "https://another-project.supabase.co",
+      anonKey,
+    });
+    expect(result.configReady).toBe(false);
+    expect(result.supabaseUrl).toBe(INVALID_SUPABASE_URL);
+    expect(result.chatApiUrl).toBe("");
   });
 
   it("fails closed when preview credentials are missing", () => {
