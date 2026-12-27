@@ -1,5 +1,6 @@
 export const PRODUCTION_NETLIFY_HOST = "factur4pp.netlify.app";
 export const PRODUCTION_SUPABASE_URL = "https://vjotksbiyfeuwgntxsww.supabase.co";
+export const PREVIEW_SUPABASE_URL = "https://mqnsrtbqdeglikzkujho.supabase.co";
 export const INVALID_SUPABASE_URL = "https://configuration-required.invalid";
 
 export type BackendConfigInput = {
@@ -32,16 +33,16 @@ function normalizeSupabaseUrl(raw: string | null | undefined): string | null {
 
 /**
  * Production Supabase is accepted only from the exact production hostname.
- * Previews, localhost and other hosts must use a different Supabase project.
- * Missing/mis-scoped configuration fails closed to a non-routable URL.
+ * Every other hostname must use the one approved staging project; no arbitrary
+ * non-production Supabase project is accepted. Missing/mis-scoped configuration
+ * fails closed to a non-routable URL.
  */
 export function resolveBackendConfig(input: BackendConfigInput): BackendConfig {
   const hostname = input.hostname.trim().toLowerCase();
   const configuredUrl = normalizeSupabaseUrl(input.supabaseUrl);
   const isProductionHost = hostname === PRODUCTION_NETLIFY_HOST;
-  const isProductionProject = configuredUrl === PRODUCTION_SUPABASE_URL;
-  const urlAllowed = Boolean(configuredUrl) &&
-    (isProductionHost ? isProductionProject : !isProductionProject);
+  const expectedUrl = isProductionHost ? PRODUCTION_SUPABASE_URL : PREVIEW_SUPABASE_URL;
+  const urlAllowed = configuredUrl === expectedUrl;
   const key = typeof input.anonKey === "string" ? input.anonKey.trim() : "";
   const keyAllowed = key.length > 0 && !key.includes("PEGAR_AQUI");
   const configReady = urlAllowed && keyAllowed;
