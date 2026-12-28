@@ -56,6 +56,7 @@ function App() {
     try { return sessionStorage.getItem("facturapp:password-recovery") === "1"; }
     catch { return false; }
   });
+  const [authInitError, setAuthInitError] = useState("");
   const [authLinkError] = useState(() => {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     return params.has("error_code")
@@ -136,18 +137,20 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) {
-        setSession(data.session);
-        setSessionReady(true);
-      }
-    }).catch(() => {
-      if (active) setSessionReady(true);
-    });
+    // Never leave the app behind an infinite startup spinner if Supabase Auth
+    // cannot answer getSession (for example, a stalled mobile connection).
+    const startupTimeout = window.setTimeout(() => {
+      if (!active) return;
+      setAuthInitError("No pudimos verificar tu sesión. Comprobá tu conexión e intentá ingresar nuevamente.");
+      setSessionReady(true);
+    }, 10000);
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, next) => {
       if (active) {
+        window.clearTimeout(startupTimeout);
+        setAuthInitError("");
         if (event === "PASSWORD_RECOVERY") {
           setPasswordRecovery(true);
           try { sessionStorage.setItem("facturapp:password-recovery", "1"); } catch { /* Optional recovery marker. */ }
@@ -160,8 +163,23 @@ function App() {
         setSessionReady(true);
       }
     });
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      window.clearTimeout(startupTimeout);
+      setAuthInitError("");
+      setSession(data.session);
+      setSessionReady(true);
+    }).catch(() => {
+      if (!active) return;
+      window.clearTimeout(startupTimeout);
+      setAuthInitError("No pudimos verificar tu sesión. Comprobá tu conexión e intentá ingresar nuevamente.");
+      setSessionReady(true);
+    });
+
     return () => {
       active = false;
+      window.clearTimeout(startupTimeout);
       subscription.unsubscribe();
     };
   }, []);
@@ -560,7 +578,7 @@ function App() {
       try { sessionStorage.removeItem("facturapp:password-recovery"); } catch { /* Ignore unavailable storage. */ }
     }} />;
   }
-  if (!session) return <AuthScreen initialError={authLinkError} />;
+  if (!session) return <AuthScreen initialError={authLinkError || authInitError} />;
 
   const currentEmisor = emisores.find((e) => e.id === emisorId);
 
