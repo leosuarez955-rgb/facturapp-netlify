@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   LogOut,
   MessageCircle,
+  RotateCcw,
   Send,
   ShieldCheck,
   Trash2,
@@ -717,23 +718,6 @@ function App() {
             <p>En esta versión podés preparar y revisar borradores. No se emiten comprobantes ni se solicita el CAE.</p>
           </div>
 
-          <button
-            type="button"
-            className="outline-btn"
-            onClick={() => {
-              if (pendingRetry) {
-                setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra operación.");
-                return;
-              }
-              clearPendingInteraction();
-              setLines([]);
-              setConversationId(undefined);
-              setForceNewConversation(true);
-              setActiveView("asistente");
-            }}
-          >
-            Nueva operación
-          </button>
         </aside>
 
         <section className={`chat-panel ${activeView !== "asistente" ? "panel-hidden" : ""}`} style={!emisorId ? { display: "none" } : undefined}>
@@ -748,6 +732,23 @@ function App() {
             <span className="status-pill">
               <span className="dot" /> Modo borrador
             </span>
+            <button
+              type="button"
+              className="outline-btn new-operation-btn"
+              onClick={() => {
+                if (pendingRetry) {
+                  setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra operación.");
+                  return;
+                }
+                clearPendingInteraction();
+                setLines([]);
+                setConversationId(undefined);
+                setForceNewConversation(true);
+                setActiveView("asistente");
+              }}
+            >
+              <RotateCcw size={15} /> Nueva operación
+            </button>
           </div>
 
           {screenError && (
@@ -973,6 +974,20 @@ function App() {
             )}
           </section>
         )}
+        <nav className="bottom-nav" aria-label="Navegación principal">
+          <button type="button" className={activeView === "asistente" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "asistente" ? "page" : undefined} onClick={() => setActiveView("asistente")}>
+            <MessageCircle size={19} /><span>Asistente</span>
+          </button>
+          <button type="button" className={activeView === "borradores" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "borradores" ? "page" : undefined} onClick={() => setActiveView("borradores")} disabled={!emisorId}>
+            <ClipboardList size={19} /><span>Borradores</span>
+          </button>
+          <button type="button" className={activeView === "historial" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "historial" ? "page" : undefined} onClick={() => setActiveView("historial")} disabled={!emisorId}>
+            <FileText size={19} /><span>Comprobantes</span>
+          </button>
+          <button type="button" className={activeView === "clientes" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "clientes" ? "page" : undefined} onClick={() => setActiveView("clientes")}>
+            <Users size={19} /><span>Clientes</span>
+          </button>
+        </nav>
         {draftPendingDeletion && (
           <div className="confirmation-backdrop" role="presentation">
             <section className="confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-draft-title" aria-describedby="delete-draft-description">
