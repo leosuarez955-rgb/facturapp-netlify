@@ -42,7 +42,7 @@ alter default privileges for role supabase_admin in schema public grant execute 
 \ir ../migrations/20261218211726_agenda_clientes.sql
 \ir ../migrations/20261221142849_revoke_excess_client_table_privileges.sql
 \ir ../migrations/20261221142850_harden_public_default_privileges.sql
-\ir ../migrations/20261223170000_account_scoped_client_agenda.sql
+\ir ../migrations/20261223184359_account_scoped_client_agenda.sql
 
 do $privcheck$
 begin
