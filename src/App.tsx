@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Bot,
   Building2,
@@ -15,8 +16,8 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { supabase } from "./lib/supabase";
-import { ChatRequestError, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import { configReady, supabase } from "./lib/supabase";
+import { ChatRequestError, crearEmisor, enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
@@ -50,6 +51,16 @@ function pendingAttemptStorageKey(userId: string, emisorId: string): string {
 
 function App() {
   const [sessionReady, setSessionReady] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(() => {
+    try { return sessionStorage.getItem("facturapp:password-recovery") === "1"; }
+    catch { return false; }
+  });
+  const [authLinkError] = useState(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    return params.has("error_code")
+      ? "El enlace de acceso o recuperación venció o ya fue utilizado. Solicitá uno nuevo."
+      : "";
+  });
   const [session, setSession] = useState<Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]>(null);
   const [emisores, setEmisores] = useState<Emisor[]>([]);
   const [emisorId, setEmisorId] = useState("");
@@ -58,6 +69,10 @@ function App() {
   const [conversationId, setConversationId] = useState<string>();
   const [forceNewConversation, setForceNewConversation] = useState(false);
   const [loadingEmisores, setLoadingEmisores] = useState(false);
+  const [issuerForm, setIssuerForm] = useState({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
+  const [savingIssuer, setSavingIssuer] = useState(false);
+  const [issuerError, setIssuerError] = useState("");
+  const [showIssuerForm, setShowIssuerForm] = useState(false);
   const [sending, setSending] = useState(false);
   const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
@@ -73,10 +88,15 @@ function App() {
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [draftPendingDeletion, setDraftPendingDeletion] = useState<BorradorGuardado | null>(null);
   const deletingDraftRef = useRef(false);
+  const draftOperationEpochRef = useRef(0);
+  const chatOperationEpochRef = useRef(0);
+  const accountOperationEpochRef = useRef(0);
   const [draftsReload, setDraftsReload] = useState(0);
   const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const skipNextConversationRestoreRef = useRef(false);
+  const identityRef = useRef({ userId: "", emisorId: "" });
+  identityRef.current = { userId: session?.user.id ?? "", emisorId };
 
   function clearPendingInteraction(forEmisorId = emisorId) {
     setPendingRetry(null);
@@ -120,11 +140,21 @@ function App() {
         setSession(data.session);
         setSessionReady(true);
       }
+    }).catch(() => {
+      if (active) setSessionReady(true);
     });
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => {
+    } = supabase.auth.onAuthStateChange((event, next) => {
       if (active) {
+        if (event === "PASSWORD_RECOVERY") {
+          setPasswordRecovery(true);
+          try { sessionStorage.setItem("facturapp:password-recovery", "1"); } catch { /* Optional recovery marker. */ }
+        }
+        if (event === "SIGNED_OUT") {
+          setPasswordRecovery(false);
+          try { sessionStorage.removeItem("facturapp:password-recovery"); } catch { /* Ignore unavailable storage. */ }
+        }
         setSession(next);
         setSessionReady(true);
       }
@@ -136,14 +166,39 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!session) {
-      setEmisores([]);
-      setEmisorId("");
+    accountOperationEpochRef.current += 1;
+    // A different account must never inherit the previous account's issuer or workspace state.
+    setEmisores([]);
+    setEmisorId("");
+    setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
+    setIssuerError("");
+    setShowIssuerForm(false);
+    setSavingIssuer(false);
+    setLines([]);
+    setDraft("");
+    setConversationId(undefined);
+    setForceNewConversation(false);
+    setPendingRetry(null);
+    setOpeningDraftId(null);
+    setDeletingDraftId(null);
+    setDraftPendingDeletion(null);
+    draftOperationEpochRef.current += 1;
+    deletingDraftRef.current = false;
+    setFacturas([]);
+    setBorradores([]);
+    setHistoryError("");
+    setBorradoresError("");
+    setScreenError("");
+    setLoadingFacturas(false);
+    setLoadingBorradores(false);
+    setActiveView("asistente");
+
+    if (!configReady || !session) {
+      setLoadingEmisores(false);
       return;
     }
     let active = true;
     setLoadingEmisores(true);
-    setScreenError("");
     listarEmisores()
       .then((items) => {
         if (!active) return;
@@ -162,10 +217,10 @@ function App() {
     return () => {
       active = false;
     };
-  }, [session?.access_token]);
+  }, [session?.user.id]);
 
   useEffect(() => {
-    if (!session || !emisorId || forceNewConversation) return;
+    if (!configReady || !session || !emisorId || forceNewConversation) return;
     if (skipNextConversationRestoreRef.current) {
       skipNextConversationRestoreRef.current = false;
       return;
@@ -209,10 +264,25 @@ function App() {
   }, [session?.access_token, emisorId, forceNewConversation]);
 
   useEffect(() => {
-    if (activeView !== "borradores" || !emisorId) return;
+    draftOperationEpochRef.current += 1;
+    chatOperationEpochRef.current += 1;
+    sendingRef.current = false;
+    setSending(false);
+    deletingDraftRef.current = false;
+    setOpeningDraftId(null);
+    setDeletingDraftId(null);
+    setDraftPendingDeletion(null);
+  }, [session?.user.id, emisorId]);
+
+  useEffect(() => {
+    setBorradores([]);
+    setBorradoresError("");
+    if (!configReady || activeView !== "borradores" || !emisorId) {
+      setLoadingBorradores(false);
+      return;
+    }
     let active = true;
     setLoadingBorradores(true);
-    setBorradoresError("");
     listarBorradores(emisorId)
       .then((items) => { if (active) setBorradores(items); })
       .catch((error) => { if (active) setBorradoresError(getError(error)); })
@@ -221,10 +291,14 @@ function App() {
   }, [activeView, emisorId, draftsReload]);
 
   useEffect(() => {
-    if (activeView !== "historial" || !emisorId) return;
+    setFacturas([]);
+    setHistoryError("");
+    if (!configReady || activeView !== "historial" || !emisorId) {
+      setLoadingFacturas(false);
+      return;
+    }
     let active = true;
     setLoadingFacturas(true);
-    setHistoryError("");
     listarFacturas(emisorId)
       .then((items) => {
         if (active) setFacturas(items);
@@ -246,7 +320,7 @@ function App() {
 
   async function send(textOverride?: string, startNewConversation = false, retryAttempt?: PendingChatAttempt, sendAsNew = false) {
     const message = (textOverride ?? draft).trim();
-    if (!message || !emisorId || !session?.user.id || sendingRef.current) return;
+    if (!configReady || !message || !emisorId || !session?.user.id || sendingRef.current) return;
     if (pendingRetry && !retryAttempt && !sendAsNew) {
       setScreenError("Hay un intento cuyo resultado no se pudo confirmar. Elegí Reintentar o Enviar como nuevo.");
       return;
@@ -267,6 +341,7 @@ function App() {
     }
 
     // Lock synchronously before any asynchronous work; persist the exact request before fetch.
+    const requestEpoch = chatOperationEpochRef.current;
     sendingRef.current = true;
     setDraft("");
     setSending(true);
@@ -287,6 +362,7 @@ function App() {
         attempt.conversationId ?? undefined,
         attempt.startNewConversation
       );
+      if (requestEpoch !== chatOperationEpochRef.current || identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
       setPendingRetry(null);
       try {
         sessionStorage.removeItem(pendingAttemptStorageKey(attempt.userId, attempt.emisorId));
@@ -304,6 +380,7 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
+      if (requestEpoch !== chatOperationEpochRef.current || identityRef.current.userId !== attempt.userId || identityRef.current.emisorId !== attempt.emisorId) return;
       const definitiveClientResponse = err instanceof ChatRequestError &&
         err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
       if (definitiveClientResponse) {
@@ -321,11 +398,22 @@ function App() {
       setDraft(attempt.message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      // An older request must not unlock or change the loading state of a newer identity.
+      if (requestEpoch === chatOperationEpochRef.current) {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
   }
   function startInvoiceForClient(client: { nombre: string; cuit: string | null; condicion_iva: string | null }) {
+    if (!emisorId) {
+      setScreenError("Seleccioná o cargá un emisor antes de preparar una factura.");
+      return;
+    }
+    if (pendingRetry) {
+      setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra factura.");
+      return;
+    }
     if (sendingRef.current) {
       setScreenError("Esperá a que termine la respuesta actual antes de iniciar una factura desde la agenda.");
       return;
@@ -340,7 +428,6 @@ function App() {
       details,
       "No inventes ni completes los campos pendientes. Pedime en un solo mensaje todos los datos que falten para poder preparar el borrador: CUIT válido cuando corresponda, condición frente al IVA, descripción concreta del bien o servicio e importe total. Conservá el nombre y cualquier otro dato que sí esté informado. No digas que vas a emitir o enviar el comprobante.",
     ].join("\n\n");
-    clearPendingInteraction();
     setLines([]);
     setConversationId(undefined);
     setForceNewConversation(true);
@@ -350,11 +437,15 @@ function App() {
 
   async function deleteSavedDraft(id: string) {
     if (!emisorId || deletingDraftRef.current || deletingDraftId || openingDraftId) return;
+    const requestUserId = session?.user.id ?? "";
+    const requestEmisorId = emisorId;
+    const requestEpoch = draftOperationEpochRef.current;
     deletingDraftRef.current = true;
     setDeletingDraftId(id);
     setBorradoresError("");
     try {
-      await eliminarBorrador(emisorId, id);
+      await eliminarBorrador(requestEmisorId, id);
+      if (identityRef.current.userId !== requestUserId || identityRef.current.emisorId !== requestEmisorId) return;
       setBorradores((current) => current.filter((item) => item.id !== id));
       setDraftPendingDeletion((current) => current?.id === id ? null : current);
       setLines((current) => current.map((line) =>
@@ -364,20 +455,29 @@ function App() {
       ));
       if (conversationId === id) setConversationId(id);
     } catch (error) {
-      setBorradoresError(getError(error));
+      if (identityRef.current.userId === requestUserId && identityRef.current.emisorId === requestEmisorId) setBorradoresError(getError(error));
     } finally {
-      deletingDraftRef.current = false;
-      setDeletingDraftId(null);
+      if (draftOperationEpochRef.current === requestEpoch) {
+        deletingDraftRef.current = false;
+        setDeletingDraftId(null);
+      }
     }
   }
 
   async function openSavedDraft(id: string) {
     if (!emisorId || openingDraftId) return;
+    if (pendingRetry) {
+      setBorradoresError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de abrir otro borrador.");
+      return;
+    }
+    const requestUserId = session?.user.id ?? "";
+    const requestEmisorId = emisorId;
+    const requestEpoch = draftOperationEpochRef.current;
     setOpeningDraftId(id);
     setBorradoresError("");
     try {
-      const conversation = await obtenerBorrador(emisorId, id);
-      clearPendingInteraction(emisorId);
+      const conversation = await obtenerBorrador(requestEmisorId, id);
+      if (identityRef.current.userId !== requestUserId || identityRef.current.emisorId !== requestEmisorId) return;
       setConversationId(conversation.id);
       setForceNewConversation(false);
       const restored: ChatLine[] = conversation.mensajes.map((message) => ({
@@ -394,14 +494,42 @@ function App() {
       setLines(restored);
       setActiveView("asistente");
     } catch (error) {
-      setBorradoresError(getError(error));
+      if (identityRef.current.userId === requestUserId && identityRef.current.emisorId === requestEmisorId) setBorradoresError(getError(error));
     } finally {
-      setOpeningDraftId(null);
+      if (draftOperationEpochRef.current === requestEpoch) setOpeningDraftId(null);
     }
   }
+  async function submitIssuer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingIssuer || !session?.user.id) return;
+    const requestUserId = session.user.id;
+    const requestAccountEpoch = accountOperationEpochRef.current;
+    setSavingIssuer(true);
+    setIssuerError("");
+    try {
+      const created = await crearEmisor({ cuit: issuerForm.cuit, razon_social: issuerForm.razon_social.trim(), condicion_iva: issuerForm.condicion_iva, punto_venta: Number(issuerForm.punto_venta) });
+      if (accountOperationEpochRef.current !== requestAccountEpoch || identityRef.current.userId !== requestUserId) return;
+      setEmisores((current) => current.some((item) => item.id === created.id) ? current : [...current, created]);
+      setEmisorId(created.id);
+      setScreenError("");
+      setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" });
+      setShowIssuerForm(false);
+      setLines([]);
+      setConversationId(undefined);
+    } catch (error) {
+      if (accountOperationEpochRef.current === requestAccountEpoch && identityRef.current.userId === requestUserId) setIssuerError(getError(error));
+    } finally {
+      if (accountOperationEpochRef.current === requestAccountEpoch && identityRef.current.userId === requestUserId) setSavingIssuer(false);
+    }
+  }
+
   async function logout() {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setScreenError("No se pudo cerrar la sesión. Comprobá tu conexión e intentá nuevamente.");
+      return;
+    }
     clearPendingInteraction();
-    await supabase.auth.signOut();
     setLines([]);
     setConversationId(undefined);
     setForceNewConversation(false);
@@ -414,7 +542,24 @@ function App() {
       </div>
     );
   }
-  if (!session) return <AuthScreen />;
+  if (!configReady) {
+    return (
+      <div className="loading-screen">
+        <section role="alert" aria-live="polite">
+          <h1>Entorno de prueba sin backend aislado</h1>
+          <p>Por seguridad, Facturapp bloqueó la conexión porque este sitio no tiene credenciales de un proyecto Supabase de pruebas. Configurá un proyecto separado para habilitar el preview.</p>
+          <p>No se enviaron solicitudes ni datos al backend de producción.</p>
+        </section>
+      </div>
+    );
+  }
+  if (passwordRecovery) {
+    return <AuthScreen recoveryMode onPasswordUpdated={() => {
+      setPasswordRecovery(false);
+      try { sessionStorage.removeItem("facturapp:password-recovery"); } catch { /* Ignore unavailable storage. */ }
+    }} />;
+  }
+  if (!session) return <AuthScreen initialError={authLinkError} />;
 
   const currentEmisor = emisores.find((e) => e.id === emisorId);
 
@@ -441,6 +586,35 @@ function App() {
       </header>
 
       <main className="workspace">
+        {!loadingEmisores && (emisores.length === 0 || showIssuerForm) && (
+          <section className="issuer-onboarding" aria-labelledby="issuer-onboarding-title">
+            <div className="heading-icon"><Building2 size={20} /></div>
+            <h2 id="issuer-onboarding-title">{emisores.length ? "Agregar otro emisor" : "Completá los datos de quien factura"}</h2>
+            <p>{emisores.length ? "Incorporá otra empresa o actividad a esta cuenta. Cada emisor tendrá sus propios comprobantes y conversaciones." : "Estos datos identifican al titular de la cuenta y quedarán vinculados a tu usuario."}</p>
+            <form onSubmit={submitIssuer} className="issuer-form">
+              <label>CUIT del titular
+                <input value={issuerForm.cuit} onChange={(e) => setIssuerForm((v) => ({ ...v, cuit: e.target.value }))} inputMode="numeric" autoComplete="off" placeholder="11 dígitos, con o sin guiones" maxLength={13} required />
+              </label>
+              <label>Nombre o razón social
+                <input value={issuerForm.razon_social} onChange={(e) => setIssuerForm((v) => ({ ...v, razon_social: e.target.value }))} maxLength={160} autoComplete="organization" required />
+              </label>
+              <label>Condición frente al IVA
+                <select value={issuerForm.condicion_iva} onChange={(e) => setIssuerForm((v) => ({ ...v, condicion_iva: e.target.value }))}>
+                  <option value="Monotributista">Monotributista</option>
+                  <option value="Responsable Inscripto">Responsable Inscripto</option>
+                  <option value="Exento">Exento</option>
+                </select>
+              </label>
+              <label>Punto de venta de ARCA
+                <input type="number" min="1" max="99999" step="1" value={issuerForm.punto_venta} onChange={(e) => setIssuerForm((v) => ({ ...v, punto_venta: e.target.value }))} required />
+              </label>
+              {issuerError && <div className="notice error" role="alert">{issuerError}</div>}
+              <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : emisores.length ? "Guardar emisor" : "Guardar datos fiscales"}</button>
+            </form>
+            {emisores.length > 0 && <button type="button" className="outline-btn" onClick={() => { setShowIssuerForm(false); setIssuerError(""); setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" }); }}>Cancelar</button>}
+            <small>Ingresá los datos tal como figuran en tu constancia. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
+          </section>
+        )}
         <aside className="sidebar">
           <div className="side-heading">
             <Building2 size={17} />
@@ -456,13 +630,13 @@ function App() {
             <select
               value={emisorId}
               onChange={(e) => {
-                clearPendingInteraction();
+                setPendingRetry(null);
                 setEmisorId(e.target.value);
                 setLines([]);
                 setConversationId(undefined);
                 setForceNewConversation(false);
               }}
-              disabled={!emisores.length}
+              disabled={!emisores.length || sending}
               aria-label="Seleccionar emisor"
             >
               {emisores.length ? (
@@ -476,6 +650,12 @@ function App() {
                 <option value="">Sin emisores disponibles</option>
               )}
             </select>
+          )}
+
+          {emisores.length > 0 && !showIssuerForm && (
+            <button type="button" className="outline-btn issuer-add-btn" onClick={() => { setIssuerError(""); setShowIssuerForm(true); }}>
+              Agregar otro emisor
+            </button>
           )}
 
           {currentEmisor && (
@@ -527,7 +707,6 @@ function App() {
               type="button"
               className={`side-nav-btn ${activeView === "clientes" ? "active" : ""}`}
               onClick={() => setActiveView("clientes")}
-              disabled={!emisorId}
             >
               <Users size={15} /> Clientes
             </button>
@@ -542,6 +721,10 @@ function App() {
             type="button"
             className="outline-btn"
             onClick={() => {
+              if (pendingRetry) {
+                setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra operación.");
+                return;
+              }
               clearPendingInteraction();
               setLines([]);
               setConversationId(undefined);
@@ -553,7 +736,7 @@ function App() {
           </button>
         </aside>
 
-        <section className={`chat-panel ${activeView !== "asistente" ? "panel-hidden" : ""}`}>
+        <section className={`chat-panel ${activeView !== "asistente" ? "panel-hidden" : ""}`} style={!emisorId ? { display: "none" } : undefined}>
           <div className="chat-heading">
             <div className="heading-icon">
               <MessageCircle size={19} />
@@ -575,12 +758,24 @@ function App() {
                 type="button"
                 className="text-btn"
                 onClick={() => {
+                  const requestUserId = session?.user.id ?? "";
+                  const requestEpoch = accountOperationEpochRef.current;
+                  if (!requestUserId) return;
                   setScreenError("");
                   setLoadingEmisores(true);
                   listarEmisores()
-                    .then(setEmisores)
-                    .catch((e) => setScreenError(getError(e)))
-                    .finally(() => setLoadingEmisores(false));
+                    .then((items) => {
+                      if (accountOperationEpochRef.current === requestEpoch && identityRef.current.userId === requestUserId) {
+                        setEmisores(items);
+                        setEmisorId((current) => (items.some((issuer) => issuer.id === current) ? current : items[0]?.id ?? ""));
+                      }
+                    })
+                    .catch((e) => {
+                      if (accountOperationEpochRef.current === requestEpoch && identityRef.current.userId === requestUserId) setScreenError(getError(e));
+                    })
+                    .finally(() => {
+                      if (accountOperationEpochRef.current === requestEpoch && identityRef.current.userId === requestUserId) setLoadingEmisores(false);
+                    });
                 }}
               >
                 Reintentar
@@ -705,10 +900,10 @@ function App() {
               <div className="heading-icon"><Users size={19} /></div>
               <div>
                 <h2>Agenda de clientes</h2>
-                <p>Guardá y reutilizá los datos de tus clientes por emisor.</p>
+                <p>Tu agenda personal, compartida entre todos tus emisores.</p>
               </div>
             </div>
-            {emisorId ? <ClientesPanel emisorId={emisorId} onUseForInvoice={startInvoiceForClient} invoiceDisabled={sending} /> : <div className="history-empty">Seleccioná un emisor para abrir la agenda.</div>}
+            <ClientesPanel userId={session.user.id} onUseForInvoice={startInvoiceForClient} invoiceDisabled={!emisorId || sending} />
           </section>
         )}
         {activeView === "historial" && (
