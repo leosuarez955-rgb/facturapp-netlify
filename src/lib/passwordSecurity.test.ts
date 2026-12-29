@@ -29,7 +29,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("envía solo el prefijo SHA-1 y rechaza una contraseña encontrada", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:4\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:4\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -47,7 +47,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("acepta una contraseña no encontrada o una entrada de padding con contador cero", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:0\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:0\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -71,6 +71,18 @@ describe("verificación de contraseñas filtradas", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 503 })));
 
     await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/no está disponible/);
+  });
+
+  it("explica específicamente cuando el servicio limita las consultas (HTTP 429)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 429 })));
+
+    await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/demasiadas consultas/);
+  });
+
+  it("reconoce AbortError aunque provenga de otro contexto JavaScript", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue({ name: "AbortError" }));
+
+    await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/tardando demasiado/);
   });
 
   it("cancela la consulta si supera el tiempo máximo", async () => {
