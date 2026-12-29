@@ -1412,7 +1412,7 @@ select {
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
@@ -1433,7 +1433,9 @@ select {
     border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 8.5px;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
     font-weight: 650;
   }
 
@@ -1515,4 +1517,262 @@ select {
   .sidebar {
     display: none;
   }
+}
+
+
+/* Mi Monotributo */
+.monotributo-panel {
+  min-height: calc(100vh - 114px);
+}
+.monotributo-content {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  overflow: auto;
+}
+.monotributo-category,
+.monotributo-income-section,
+.monotributo-monthly,
+.monotributo-history {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.monotributo-category {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.8fr);
+  align-items: center;
+}
+.monotributo-category label,
+.monotributo-income-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+.monotributo-category p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.monotributo-category-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.monotributo-category-controls .primary-btn {
+  width: auto;
+  min-width: 104px;
+}
+.monotributo-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.monotributo-limit-card,
+.monotributo-stat-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.monotributo-limit-card {
+  background: var(--blue-soft);
+  border-color: #bfdbfe;
+}
+.monotributo-limit-top {
+  display: grid;
+  gap: 6px;
+}
+.monotributo-limit-top span,
+.monotributo-stat-card span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.monotributo-limit-top strong {
+  color: var(--navy);
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.monotributo-progress {
+  height: 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dbeafe;
+}
+.monotributo-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+  transition: width 0.2s ease;
+}
+.monotributo-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 650;
+}
+.monotributo-limit-card small,
+.monotributo-stat-card small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.monotributo-stat-card strong {
+  color: var(--navy);
+  font-size: clamp(17px, 2vw, 23px);
+  overflow-wrap: anywhere;
+}
+.monotributo-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.monotributo-alert.warning {
+  color: var(--amber-text);
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+}
+.monotributo-alert.danger {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+.monotributo-section-title,
+.monotributo-section-title > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.monotributo-section-title > div {
+  justify-content: flex-start;
+  color: var(--blue);
+}
+.monotributo-section-title h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 14px;
+}
+.monotributo-section-title small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.monotributo-month-list {
+  display: grid;
+  gap: 10px;
+}
+.monotributo-month-row {
+  display: grid;
+  grid-template-columns: 62px minmax(40px, 1fr) minmax(95px, auto);
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.monotributo-month-row > span {
+  color: var(--muted);
+  text-transform: capitalize;
+}
+.monotributo-month-row > strong {
+  color: var(--text-secondary);
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.monotributo-month-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--panel2);
+}
+.monotributo-month-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #60a5fa;
+}
+.monotributo-income-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.monotributo-income-form .monotributo-description {
+  grid-column: 1 / -1;
+}
+.monotributo-income-form button {
+  width: 100%;
+  min-height: 43px;
+}
+.monotributo-helper {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.monotributo-entry-list {
+  display: grid;
+}
+.monotributo-entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.monotributo-entry-row:last-child {
+  border-bottom: 0;
+}
+.monotributo-entry-row > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.monotributo-entry-row > div strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.monotributo-entry-row small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.monotributo-entry-row > strong {
+  flex-shrink: 0;
+  color: var(--navy);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 800px) {
+  .monotributo-content { padding: 12px; }
+  .monotributo-category { grid-template-columns: 1fr; }
+  .monotributo-summary-grid { grid-template-columns: 1fr 1fr; }
+  .monotributo-limit-card { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .monotributo-summary-grid,
+  .monotributo-income-form { grid-template-columns: 1fr; }
+  .monotributo-income-form .monotributo-description { grid-column: auto; }
+  .monotributo-category-controls { align-items: stretch; flex-direction: column; }
+  .monotributo-category-controls .primary-btn { width: 100%; }
+  .monotributo-month-row { grid-template-columns: 48px minmax(30px, 1fr) minmax(85px, auto); gap: 7px; }
+  .monotributo-month-row > strong { font-size: 10px; }
+  .monotributo-entry-row { align-items: flex-start; }
 }
