@@ -973,6 +973,20 @@ function App() {
             )}
           </section>
         )}
+        <nav className="bottom-nav" aria-label="Navegación principal">
+          <button type="button" className={activeView === "asistente" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "asistente" ? "page" : undefined} onClick={() => setActiveView("asistente")}>
+            <MessageCircle size={19} /><span>Asistente</span>
+          </button>
+          <button type="button" className={activeView === "borradores" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "borradores" ? "page" : undefined} onClick={() => setActiveView("borradores")} disabled={!emisorId}>
+            <ClipboardList size={19} /><span>Borradores</span>
+          </button>
+          <button type="button" className={activeView === "historial" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "historial" ? "page" : undefined} onClick={() => setActiveView("historial")} disabled={!emisorId}>
+            <FileText size={19} /><span>Comprobantes</span>
+          </button>
+          <button type="button" className={activeView === "clientes" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "clientes" ? "page" : undefined} onClick={() => setActiveView("clientes")}>
+            <Users size={19} /><span>Clientes</span>
+          </button>
+        </nav>
         {draftPendingDeletion && (
           <div className="confirmation-backdrop" role="presentation">
             <section className="confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-draft-title" aria-describedby="delete-draft-description">
