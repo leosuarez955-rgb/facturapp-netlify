@@ -29,12 +29,14 @@ describe("calcularResumenMonotributo", () => {
     const resumen = calcularResumenMonotributo([
       ingreso("1", "2026-12-10", 500),
       ingreso("2", "2026-10-10", 300),
+      ingreso("3", "2025-12-28", 150),
     ], "A", escala, ahora);
 
     expect(resumen.acumulado12Meses).toBe(800);
     expect(resumen.restante).toBe(200);
     expect(resumen.porcentaje).toBe(80);
     expect(resumen.alerta).toBe("atencion");
+    expect(resumen.meses.reduce((sum, mes) => sum + mes.total, 0)).toBe(800);
   });
 
   it("no incluye ingresos anteriores a la ventana móvil ni fechas futuras", () => {
