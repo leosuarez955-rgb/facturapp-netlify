@@ -61,7 +61,7 @@ export async function verificarPasswordNoFiltrada(password: string): Promise<voi
     clearTimeout(timeoutId);
   }
 
-  const matches = responseBody.split(/\\r?\\n/);
+  const matches = responseBody.split(/\r?\n/);
   const isCompromised = matches.some((line) => {
     const [candidate, countText] = line.trim().split(":");
     return candidate?.toUpperCase() === suffix && Number(countText) > 0;
