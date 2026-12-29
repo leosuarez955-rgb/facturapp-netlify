@@ -56,6 +56,7 @@ export function AuthScreen({ recoveryMode = false, initialError = "", onPassword
         if (error) throw error;
         setMessage("Si el correo está registrado, recibirás instrucciones para recuperar el acceso.");
       } else {
+        await verificarPasswordNoFiltrada(password);
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
         setPassword("");
@@ -133,7 +134,7 @@ export function AuthScreen({ recoveryMode = false, initialError = "", onPassword
             </label>
           )}
           {(mode === "signup" || mode === "update") && (
-            <p className="muted">Usá al menos 12 caracteres. {mode === "signup" ? "Antes de crear la cuenta verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio." : "Elegí una contraseña única que no uses en otros servicios."}</p>
+            <p className="muted">Usá al menos 12 caracteres. {mode === "signup" ? "Antes de crear la cuenta verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio." : "Antes de actualizarla verificamos que no figure en filtraciones conocidas; la contraseña no se envía a ese servicio."}</p>
           )}
           {error && (
             <div className="notice error">
