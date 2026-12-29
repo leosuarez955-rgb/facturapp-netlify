@@ -40,12 +40,12 @@ export async function verificarPasswordNoFiltrada(password: string): Promise<voi
     responseBody = await response.text();
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("La verificación de seguridad está tardando demasiado. No se creó la cuenta; intentá nuevamente.");
+      throw new Error("La verificación de seguridad está tardando demasiado. No se pudo completar la operación; intentá nuevamente.");
     }
     if (error instanceof Error && error.message === "HTTP_STATUS") {
-      throw new Error("El servicio de verificación de contraseñas no está disponible. No se creó la cuenta; intentá nuevamente más tarde.");
+      throw new Error("El servicio de verificación de contraseñas no está disponible. No se pudo completar la operación; intentá nuevamente más tarde.");
     }
-    throw new Error("No pudimos comprobar si la contraseña aparece en filtraciones conocidas. No se creó la cuenta; intentá nuevamente.");
+    throw new Error("No pudimos comprobar si la contraseña aparece en filtraciones conocidas. No se pudo completar la operación; intentá nuevamente.");
   } finally {
     clearTimeout(timeoutId);
   }
