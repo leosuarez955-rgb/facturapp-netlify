@@ -196,7 +196,7 @@ begin
     raise exception 'null claim hash unexpectedly accepted';
   exception when others then
     if sqlerrm = 'null claim hash unexpectedly accepted' then raise; end if;
-    if sqlerrm <> 'invalid interaction credentials' then raise; end if;
+    if sqlerrm <> 'invalid payload hash' then raise; end if;
   end;
 
   -- First request claims its key.
