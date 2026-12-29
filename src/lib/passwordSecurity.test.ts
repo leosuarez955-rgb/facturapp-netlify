@@ -12,6 +12,7 @@ async function hashPassword(value: string): Promise<string> {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -28,7 +29,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("envía solo el prefijo SHA-1 y rechaza una contraseña encontrada", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:4\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:4\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -38,6 +39,7 @@ describe("verificación de contraseñas filtradas", () => {
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`);
     expect(options.headers).toEqual({ "Add-Padding": "true" });
+    expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(url).not.toContain(hash);
     expect(JSON.stringify(options)).not.toContain(password);
   });
@@ -45,14 +47,17 @@ describe("verificación de contraseñas filtradas", () => {
   it("acepta una contraseña no encontrada o una entrada de padding con contador cero", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:0\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:0\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(verificarPasswordNoFiltrada(password)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledWith(
       `https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`,
-      expect.objectContaining({ headers: { "Add-Padding": "true" } }),
+      expect.objectContaining({
+        headers: { "Add-Padding": "true" },
+        signal: expect.any(AbortSignal),
+      }),
     );
   });
 
@@ -60,5 +65,31 @@ describe("verificación de contraseñas filtradas", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network error")));
 
     await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/No se creó la cuenta/);
+  });
+
+  it("informa si el servicio responde con un error HTTP", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 503 })));
+
+    await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/no está disponible/);
+  });
+
+  it("cancela la consulta si supera el tiempo máximo", async () => {
+    vi.useFakeTimers();
+    let receivedSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn((_url: string, options: RequestInit) => {
+      receivedSignal = options.signal as AbortSignal;
+      return new Promise<Response>((_resolve, reject) => {
+        receivedSignal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = verificarPasswordNoFiltrada(password);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await expect(pending).rejects.toThrow(/tardando demasiado/);
+    expect(receivedSignal?.aborted).toBe(true);
   });
 });
