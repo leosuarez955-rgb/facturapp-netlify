@@ -1471,6 +1471,52 @@ select {
   }
 }
 
+/* Mantener visible el estado de sesión incluso en móviles estrechos. */
+@media (max-width: 420px) {
+  .topbar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .brand {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .topbar .brand-mark {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .topbar .brand strong {
+    font-size: 14px;
+  }
+
+  .topbar .brand span {
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topbar .connection {
+    font-size: 9px;
+    gap: 5px;
+    padding: 4px 6px;
+    white-space: nowrap;
+  }
+
+  .topbar .icon-btn {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+}
+
 
 /* Selector compacto de emisor */
 .emisor-compacto {
@@ -1775,4 +1821,183 @@ select {
   .monotributo-month-row { grid-template-columns: 48px minmax(30px, 1fr) minmax(85px, auto); gap: 7px; }
   .monotributo-month-row > strong { font-size: 10px; }
   .monotributo-entry-row { align-items: flex-start; }
+}
+
+/* Tema visual Facturapp: azul marino y acentos celestes */
+:root {
+  --fp-navy: #1d3a7a;
+  --fp-navy-deep: #16306a;
+  --fp-blue: #0b6bcb;
+  --fp-blue-hover: #0a5cae;
+  --fp-sky: #7cc4ff;
+  --fp-sky-soft: #9fd3ff;
+  --fp-ok-bg: rgba(74, 222, 128, 0.15);
+  --fp-ok-text: #b8f5cf;
+  --fp-ok-border: rgba(74, 222, 128, 0.4);
+}
+
+body,
+.app-shell {
+  background: #eef3f9;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: linear-gradient(180deg, var(--fp-navy), var(--fp-navy-deep));
+  color: #ffffff;
+  border-bottom: none;
+  isolation: isolate;
+}
+
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #1e6fd9, var(--fp-sky));
+  pointer-events: none;
+}
+
+.topbar .brand strong {
+  color: #ffffff;
+}
+
+.topbar .brand span {
+  color: var(--fp-sky-soft);
+  font-size: 11px;
+}
+
+.topbar .brand-mark {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+}
+
+/* Monograma propio en lugar del pictograma genérico del edificio. */
+.topbar .brand-mark svg {
+  display: none;
+}
+
+.topbar .brand-mark::before {
+  content: "F";
+  color: #ffffff;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.topbar .connection {
+  background: var(--fp-ok-bg);
+  color: var(--fp-ok-text);
+  border: 1px solid var(--fp-ok-border);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.topbar .icon-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.topbar .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.bottom-nav {
+  background: linear-gradient(180deg, var(--fp-navy), var(--fp-navy-deep));
+  border-top: none;
+}
+
+.bottom-nav-btn {
+  color: #c9d8f2;
+  background: transparent;
+}
+
+.bottom-nav-btn span {
+  color: inherit;
+}
+
+.bottom-nav-btn.active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  position: relative;
+}
+
+.bottom-nav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--fp-sky);
+}
+
+.bottom-nav-btn:disabled {
+  opacity: 0.4;
+}
+
+.primary-btn {
+  background: var(--fp-blue);
+  color: #ffffff;
+  border: none;
+}
+
+.primary-btn:hover:not(:disabled) {
+  background: var(--fp-blue-hover);
+}
+
+.outline-btn {
+  color: var(--fp-blue);
+  border: 1.5px solid #c9d8ea;
+  background: #ffffff;
+}
+
+.outline-btn:hover:not(:disabled) {
+  color: var(--fp-blue-hover);
+  background: #f5f9ff;
+}
+
+.issuer-add-btn {
+  color: var(--fp-blue);
+}
+
+/* El tema mantiene contraste estable aunque el sistema esté en modo oscuro. */
+@media (prefers-color-scheme: dark) {
+  .bottom-nav {
+    background: linear-gradient(180deg, var(--fp-navy), var(--fp-navy-deep));
+  }
+
+  .bottom-nav-btn {
+    color: #c9d8f2;
+  }
+
+  .bottom-nav-btn.active {
+    color: #ffffff;
+  }
+
+  .topbar .connection {
+    color: var(--fp-ok-text);
+  }
+}
+
+/* La barra fija deja espacio inferior; el encabezado sticky conserva su lugar
+   en el flujo y no cubre el primer mensaje del chat. */
+@media (max-width: 800px) {
+  .workspace {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  .bottom-nav {
+    z-index: 40;
+  }
 }

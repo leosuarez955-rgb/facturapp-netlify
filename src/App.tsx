@@ -575,7 +575,7 @@ function App() {
           </div>
           <div>
             <strong>Facturapp</strong>
-            <span>Gestión fiscal · ARCA</span>
+            <span>Asistente administrativo</span>
           </div>
         </div>
         <div className="top-actions">
