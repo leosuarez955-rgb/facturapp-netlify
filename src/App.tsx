@@ -6,6 +6,7 @@ import {
   CircleAlert,
   ClipboardList,
   FileText,
+  Gauge,
   Landmark,
   LoaderCircle,
   LogOut,
@@ -22,6 +23,7 @@ import { ChatRequestError, crearEmisor, enviarMensaje, listarEmisores, listarFac
 import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
 import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 import { ClientesPanel } from "./components/ClientesPanel";
+import { MonotributoPanel } from "./features/monotributo/MonotributoPanel";
 import { mensajeEstadoBorrador } from "./lib/draftStatus";
 
 type ChatLine = {
@@ -77,7 +79,7 @@ function App() {
   const [sending, setSending] = useState(false);
   const [pendingRetry, setPendingRetry] = useState<PendingChatAttempt | null>(null);
   const [screenError, setScreenError] = useState("");
-  const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores" | "clientes">("asistente");
+  const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores" | "clientes" | "monotributo">("asistente");
   const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
   const [loadingFacturas, setLoadingFacturas] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -718,6 +720,14 @@ function App() {
             >
               <Users size={15} /> Clientes
             </button>
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "monotributo" ? "active" : ""}`}
+              onClick={() => setActiveView("monotributo")}
+              disabled={!emisorId}
+            >
+              <Gauge size={15} /> Mi Monotributo
+            </button>
           </div>
         </aside>
 
@@ -905,6 +915,13 @@ function App() {
             <ClientesPanel userId={session.user.id} onUseForInvoice={startInvoiceForClient} invoiceDisabled={!emisorId || sending} />
           </section>
         )}
+        {activeView === "monotributo" && (
+          <MonotributoPanel
+            emisorId={emisorId}
+            userId={session.user.id}
+            emisorNombre={currentEmisor?.razon_social || currentEmisor?.cuit || "Emisor seleccionado"}
+          />
+        )}
         {activeView === "historial" && (
           <section className="chat-panel history-panel">
             <div className="chat-heading">
@@ -984,6 +1001,9 @@ function App() {
           </button>
           <button type="button" className={activeView === "clientes" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "clientes" ? "page" : undefined} onClick={() => setActiveView("clientes")}>
             <Users size={19} /><span>Clientes</span>
+          </button>
+          <button type="button" className={activeView === "monotributo" ? "bottom-nav-btn active" : "bottom-nav-btn"} aria-current={activeView === "monotributo" ? "page" : undefined} onClick={() => setActiveView("monotributo")} disabled={!emisorId}>
+            <Gauge size={19} /><span>Mi Monotributo</span>
           </button>
         </nav>
         {draftPendingDeletion && (
