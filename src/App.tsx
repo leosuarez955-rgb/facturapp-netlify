@@ -1,24 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import {
   Bot,
   Building2,
-  CheckCircle2,
   CircleAlert,
-  Download,
+  ClipboardList,
+  FileText,
+  Landmark,
+  LoaderCircle,
   LogOut,
   MessageCircle,
   Send,
   ShieldCheck,
-  Landmark,
+  Trash2,
   UserRound,
-  LoaderCircle,
-  FileText,
 } from "lucide-react";
-import { configReady, supabase } from "./lib/supabase";
-import { confirmarFactura, enviarMensaje, listarEmisores, numeroARS, textoSeguro } from "./lib/chat";
-import type { Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
-import { abrirComprobantePdf } from "./lib/comprobantePdf";
+import { supabase } from "./lib/supabase";
+import { enviarMensaje, listarEmisores, listarFacturas, listarBorradores, eliminarBorrador, obtenerBorrador, obtenerUltimaConversacion, numeroARS, textoSeguro } from "./lib/chat";
+import type { BorradorGuardado, Emisor, FacturaEmitida, RespuestaChat } from "./lib/chat";
+import { AuthScreen, HistoryPanel, DraftCard } from "./components/AppSections";
 
 type ChatLine = {
   id: string;
@@ -27,152 +26,21 @@ type ChatLine = {
   response?: RespuestaChat;
 };
 
-type AuthMode = "login" | "signup" | "reset";
-
 function getError(error: unknown): string {
   return error instanceof Error ? error.message : "Ocurrió un error inesperado. Probá nuevamente.";
 }
 
-function AuthScreen() {
-  const [mode, setMode] = useState<AuthMode>("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      if (!configReady) throw new Error("Falta configurar VITE_SUPABASE_ANON_KEY en las variables de entorno.");
-      if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) throw error;
-      } else if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
-        if (error) throw error;
-        if (!data.session) setMessage("Cuenta creada. Revisá tu correo para confirmar el registro.");
-      } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: window.location.origin,
-        });
-        if (error) throw error;
-        setMessage("Si el correo está registrado, recibirás instrucciones para recuperar el acceso.");
-      }
-    } catch (err) {
-      setError(getError(err));
-    } finally {
-      setBusy(false);
-    }
+async function hashInteractionRequest(value: string): Promise<string> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  } catch {
+    // If Web Crypto is unavailable, keep sending functional without session persistence.
+    return "";
   }
-
-  return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <div className="brand-mark">
-          <Landmark size={23} />
-        </div>
-        <p className="eyebrow">FACTURACIÓN ELECTRÓNICA · ARCA</p>
-        <h1>Facturapp</h1>
-        <p className="muted">Emití y gestioná tus comprobantes fiscales con validación previa y respaldo contable.</p>
-
-        <div className="auth-tabs">
-          <button
-            type="button"
-            className={mode === "login" ? "active" : ""}
-            onClick={() => {
-              setMode("login");
-              setError("");
-              setMessage("");
-            }}
-          >
-            Ingresar
-          </button>
-          <button
-            type="button"
-            className={mode === "signup" ? "active" : ""}
-            onClick={() => {
-              setMode("signup");
-              setError("");
-              setMessage("");
-            }}
-          >
-            Crear cuenta
-          </button>
-        </div>
-
-        <form onSubmit={submit} className="form-stack">
-          <label>
-            Correo electrónico
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="titular@estudio.com.ar"
-            />
-          </label>
-          {mode !== "reset" && (
-            <label>
-              Contraseña
-              <input
-                type="password"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </label>
-          )}
-          {error && (
-            <div className="notice error">
-              <CircleAlert size={17} />
-              <span>{error}</span>
-            </div>
-          )}
-          {message && (
-            <div className="notice success">
-              <CheckCircle2 size={17} />
-              <span>{message}</span>
-            </div>
-          )}
-          <button className="primary-btn full" disabled={busy || !configReady}>
-            {busy ? <LoaderCircle className="spin" size={18} /> : null}
-            {mode === "login" ? "Ingresar al portal" : mode === "signup" ? "Crear cuenta" : "Enviar instrucciones"}
-          </button>
-        </form>
-
-        {mode === "login" && (
-          <button
-            type="button"
-            className="text-btn"
-            onClick={() => {
-              setMode("reset");
-              setError("");
-              setMessage("");
-            }}
-          >
-            Olvidé mi contraseña
-          </button>
-        )}
-        {mode === "reset" && (
-          <button type="button" className="text-btn" onClick={() => setMode("login")}>
-            Volver a ingresar
-          </button>
-        )}
-
-        <div className="security-note">
-          <ShieldCheck size={16} /> Sesión cifrada y protegida por Supabase Auth
-        </div>
-      </section>
-    </main>
-  );
 }
+
+const INTERACTION_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function App() {
   const [sessionReady, setSessionReady] = useState(false);
@@ -182,10 +50,33 @@ function App() {
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [draft, setDraft] = useState("");
   const [conversationId, setConversationId] = useState<string>();
+  const [forceNewConversation, setForceNewConversation] = useState(false);
   const [loadingEmisores, setLoadingEmisores] = useState(false);
   const [sending, setSending] = useState(false);
   const [screenError, setScreenError] = useState("");
+  const [activeView, setActiveView] = useState<"asistente" | "historial" | "borradores">("asistente");
+  const [facturas, setFacturas] = useState<FacturaEmitida[]>([]);
+  const [loadingFacturas, setLoadingFacturas] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyReload, setHistoryReload] = useState(0);
+  const [borradores, setBorradores] = useState<BorradorGuardado[]>([]);
+  const [loadingBorradores, setLoadingBorradores] = useState(false);
+  const [borradoresError, setBorradoresError] = useState("");
+  const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
+  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [draftsReload, setDraftsReload] = useState(0);
+  const pendingInteractionRef = useRef<{ requestKey: string; id: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+
+  function clearPendingInteraction(forEmisorId = emisorId) {
+    pendingInteractionRef.current = null;
+    if (!forEmisorId) return;
+    try {
+      sessionStorage.removeItem(`facturapp:pending-interaction:${forEmisorId}`);
+    } catch {
+      // Storage may be unavailable; clearing the in-memory key is still useful.
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -224,7 +115,7 @@ function App() {
         setEmisores(items);
         setEmisorId((current) => (items.some((e) => e.id === current) ? current : items[0]?.id ?? ""));
         if (!items.length) {
-          setScreenError("Tu cuenta no tiene emisores activos asignados. Contactá al administrador de Facturapp.");
+          setScreenError("Todavía no hay datos de quien factura vinculados a tu cuenta. Para empezar, necesitás que se carguen tus datos fiscales.");
         }
       })
       .catch((err) => {
@@ -239,6 +130,78 @@ function App() {
   }, [session?.access_token]);
 
   useEffect(() => {
+    if (!session || !emisorId || forceNewConversation) return;
+    let active = true;
+    obtenerUltimaConversacion(emisorId)
+      .then((conversation) => {
+        if (!active) return;
+        if (!conversation) {
+          setConversationId(undefined);
+          setLines([]);
+          return;
+        }
+        setConversationId(conversation.id);
+        const restoredLines: ChatLine[] = conversation.mensajes.map((message) => ({
+          id: message.id,
+          role: message.role === "user" ? "user" : "assistant",
+          text: message.content
+        }));
+        if (conversation.pending_factura) {
+          restoredLines.push({
+            id: `borrador-${conversation.id}`,
+            role: "assistant",
+            text: "Recuperé el borrador pendiente de esta conversación para que puedas revisarlo.",
+            response: {
+              ok: true,
+              conversacion_id: conversation.id,
+              resultado: conversation.pending_factura,
+              capacidades: { borrador: true, confirmacion: false, emision: false }
+            }
+          });
+        }
+        setLines(restoredLines);
+      })
+      .catch((error) => {
+        if (active) setScreenError(getError(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.access_token, emisorId, forceNewConversation]);
+
+  useEffect(() => {
+    if (activeView !== "borradores" || !emisorId) return;
+    let active = true;
+    setLoadingBorradores(true);
+    setBorradoresError("");
+    listarBorradores(emisorId)
+      .then((items) => { if (active) setBorradores(items); })
+      .catch((error) => { if (active) setBorradoresError(getError(error)); })
+      .finally(() => { if (active) setLoadingBorradores(false); });
+    return () => { active = false; };
+  }, [activeView, emisorId, draftsReload]);
+
+  useEffect(() => {
+    if (activeView !== "historial" || !emisorId) return;
+    let active = true;
+    setLoadingFacturas(true);
+    setHistoryError("");
+    listarFacturas(emisorId)
+      .then((items) => {
+        if (active) setFacturas(items);
+      })
+      .catch((error) => {
+        if (active) setHistoryError(getError(error));
+      })
+      .finally(() => {
+        if (active) setLoadingFacturas(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeView, emisorId, historyReload]);
+
+  useEffect(() => {
     if (endRef.current) endRef.current.scrollTop = endRef.current.scrollHeight;
   }, [lines, sending]);
 
@@ -250,9 +213,42 @@ function App() {
     setScreenError("");
     const userLine: ChatLine = { id: crypto.randomUUID(), role: "user", text: message };
     setLines((prev) => [...prev, userLine]);
+    // Do not store the message or other personal data in browser storage.
+    // The fingerprint lets the same uncertain request reuse its UUID after reload.
+    const requestKey = JSON.stringify([emisorId, forceNewConversation, message]);
+    const fingerprint = await hashInteractionRequest(requestKey);
+    const storageKey = `facturapp:pending-interaction:${emisorId}`;
+    let storedInteractionId: string | null = null;
     try {
-      const result = await enviarMensaje(emisorId, message, conversationId);
+      const raw = fingerprint ? sessionStorage.getItem(storageKey) : null;
+      const stored = raw ? JSON.parse(raw) as { fingerprint?: unknown; id?: unknown } : null;
+      if (stored?.fingerprint === fingerprint && typeof stored.id === "string" && INTERACTION_UUID_RE.test(stored.id)) {
+        storedInteractionId = stored.id;
+      }
+    } catch {
+      // Storage may be unavailable; in-memory idempotency still applies.
+    }
+    const interactionId = pendingInteractionRef.current?.requestKey === requestKey
+      ? pendingInteractionRef.current.id
+      : storedInteractionId ?? crypto.randomUUID();
+    pendingInteractionRef.current = { requestKey, id: interactionId };
+    try {
+      if (fingerprint) sessionStorage.setItem(storageKey, JSON.stringify({ fingerprint, id: interactionId }));
+    } catch {
+      // Storage may be unavailable; do not block sending the message.
+    }
+    try {
+      const result = await enviarMensaje(emisorId, message, interactionId, conversationId, forceNewConversation);
+      if (pendingInteractionRef.current?.id === interactionId) pendingInteractionRef.current = null;
+      try {
+        const raw = sessionStorage.getItem(storageKey);
+        const stored = raw ? JSON.parse(raw) as { id?: unknown } : null;
+        if (stored?.id === interactionId) sessionStorage.removeItem(storageKey);
+      } catch {
+        // A stale storage entry is harmless; the backend remains idempotent.
+      }
       if (result.conversacion_id) setConversationId(result.conversacion_id);
+      setForceNewConversation(false);
       const parsed = result.resultado;
       const assistantText = textoSeguro(
         parsed?.mensaje_para_usuario,
@@ -260,25 +256,70 @@ function App() {
       );
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: assistantText, response: result }]);
     } catch (err) {
+      // Keep the user text available after a temporary failure.
+      setDraft(message);
       setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "error", text: getError(err) }]);
     } finally {
       setSending(false);
     }
   }
 
-  async function handleConfirm(targetConvId: string): Promise<RespuestaChat> {
-    if (!emisorId) throw new Error("Seleccioná un emisor antes de confirmar.");
-    const res = await confirmarFactura(emisorId, targetConvId);
-    if (res.mensaje) {
-      setLines((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: res.mensaje! }]);
+  async function deleteSavedDraft(id: string) {
+    if (!emisorId || deletingDraftId || openingDraftId) return;
+    const confirmed = window.confirm("¿Eliminar este borrador? Esta acción no se puede deshacer. La conversación se conservará, pero el borrador dejará de estar disponible.");
+    if (!confirmed) return;
+    setDeletingDraftId(id);
+    setBorradoresError("");
+    try {
+      await eliminarBorrador(emisorId, id);
+      setBorradores((current) => current.filter((item) => item.id !== id));
+      setLines((current) => current.map((line) =>
+        line.response?.conversacion_id === id
+          ? { ...line, text: "Eliminaste este borrador. La conversación se conservó.", response: undefined }
+          : line
+      ));
+      if (conversationId === id) setConversationId(id);
+    } catch (error) {
+      setBorradoresError(getError(error));
+    } finally {
+      setDeletingDraftId(null);
     }
-    return res;
   }
 
+  async function openSavedDraft(id: string) {
+    if (!emisorId || openingDraftId) return;
+    setOpeningDraftId(id);
+    setBorradoresError("");
+    try {
+      const conversation = await obtenerBorrador(emisorId, id);
+      clearPendingInteraction(emisorId);
+      setConversationId(conversation.id);
+      setForceNewConversation(false);
+      const restored: ChatLine[] = conversation.mensajes.map((message) => ({
+        id: message.id,
+        role: message.role === "user" ? "user" : "assistant",
+        text: message.content,
+      }));
+      restored.push({
+        id: "borrador-" + conversation.id,
+        role: "assistant",
+        text: "Abrí este borrador guardado. Podés continuar la conversación y revisar sus datos; todavía no se envía a ARCA.",
+        response: { ok: true, conversacion_id: conversation.id, resultado: conversation.pending_factura ?? undefined, capacidades: { borrador: true, confirmacion: false, emision: false } },
+      });
+      setLines(restored);
+      setActiveView("asistente");
+    } catch (error) {
+      setBorradoresError(getError(error));
+    } finally {
+      setOpeningDraftId(null);
+    }
+  }
   async function logout() {
+    clearPendingInteraction();
     await supabase.auth.signOut();
     setLines([]);
     setConversationId(undefined);
+    setForceNewConversation(false);
   }
 
   if (!sessionReady) {
@@ -306,7 +347,7 @@ function App() {
         </div>
         <div className="top-actions">
           <span className="connection">
-            <span className="dot" /> Conectado
+            <span className="dot" /> Sesión iniciada
           </span>
           <button className="icon-btn" title="Cerrar sesión" onClick={logout}>
             <LogOut size={18} />
@@ -318,7 +359,7 @@ function App() {
         <aside className="sidebar">
           <div className="side-heading">
             <Building2 size={17} />
-            <span>Contribuyente Emisor</span>
+            <span>Datos de quien factura</span>
           </div>
 
           {loadingEmisores ? (
@@ -330,9 +371,11 @@ function App() {
             <select
               value={emisorId}
               onChange={(e) => {
+                clearPendingInteraction();
                 setEmisorId(e.target.value);
                 setLines([]);
                 setConversationId(undefined);
+                setForceNewConversation(false);
               }}
               disabled={!emisores.length}
               aria-label="Seleccionar emisor"
@@ -357,7 +400,7 @@ function App() {
                 <strong className="mono">{currentEmisor.cuit || "No informado"}</strong>
               </div>
               <div className="emisor-row">
-                <span className="emisor-label">CONDICIÓN IVA</span>
+                <span className="emisor-label">SITUACIÓN FRENTE AL IVA</span>
                 <strong>{currentEmisor.condicion_iva || "No informada"}</strong>
               </div>
               <div className="emisor-row">
@@ -371,34 +414,63 @@ function App() {
             </div>
           )}
 
+          <div className="side-nav" aria-label="Secciones de Facturapp">
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "asistente" ? "active" : ""}`}
+              onClick={() => setActiveView("asistente")}
+            >
+              <MessageCircle size={15} /> Asistente
+            </button>
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "borradores" ? "active" : ""}`}
+              onClick={() => setActiveView("borradores")}
+              disabled={!emisorId}
+            >
+              <ClipboardList size={15} /> Borradores
+            </button>
+            <button
+              type="button"
+              className={`side-nav-btn ${activeView === "historial" ? "active" : ""}`}
+              onClick={() => setActiveView("historial")}
+              disabled={!emisorId}
+            >
+              <FileText size={15} /> Comprobantes
+            </button>
+          </div>
+
           <div className="side-tip">
             <ShieldCheck size={16} />
-            <p>Operación auditada: cada emisión solicita autorización CAE directamente ante los servidores de ARCA.</p>
+            <p>En esta versión podés preparar y revisar borradores. No se emiten comprobantes ni se solicita el CAE.</p>
           </div>
 
           <button
             type="button"
             className="outline-btn"
             onClick={() => {
+              clearPendingInteraction();
               setLines([]);
               setConversationId(undefined);
+              setForceNewConversation(true);
+              setActiveView("asistente");
             }}
           >
             Nueva operación
           </button>
         </aside>
 
-        <section className="chat-panel">
+        <section className={`chat-panel ${activeView !== "asistente" ? "panel-hidden" : ""}`}>
           <div className="chat-heading">
             <div className="heading-icon">
               <MessageCircle size={19} />
             </div>
             <div>
-              <h2>Mesa de emisión</h2>
-              <p>Indicá los datos del comprobante que necesitás emitir.</p>
+              <h2>Asistente de facturación</h2>
+              <p>Contanos qué necesitás facturar y te ayudamos a preparar el borrador.</p>
             </div>
             <span className="status-pill">
-              <span className="dot" /> Servicio activo
+              <span className="dot" /> Modo borrador
             </span>
           </div>
 
@@ -429,13 +501,12 @@ function App() {
                 <div className="welcome-icon">
                   <FileText size={26} />
                 </div>
-                <h3>¿Qué comprobante necesitás emitir?</h3>
+                <h3>¿Qué necesitás preparar?</h3>
                 <p>
-                  Describí cliente, concepto e importe. Prepararé la vista previa fiscal para que la revises antes de
-                  solicitar el CAE.
+                  Describí cliente, concepto e importe. Prepararé una vista previa para que revises los datos. No se enviará a ARCA.
                 </p>
                 <div className="quick-actions">
-                  {["Preparar una factura", "Consultar requisitos de emisión", "Emitir nota de crédito"].map((text) => (
+                  {["Preparar una factura", "Consultar requisitos", "Preparar una nota de crédito"].map((text) => (
                     <button key={text} type="button" onClick={() => void send(text)} disabled={!emisorId || sending}>
                       {text}
                     </button>
@@ -458,7 +529,7 @@ function App() {
                 <div className="message-content">
                   <div className="bubble">{line.text}</div>
                   {line.response?.resultado && (
-                    <DraftCard response={line.response} emisor={currentEmisor} onConfirm={handleConfirm} />
+                    <DraftCard response={line.response} />
                   )}
                 </div>
               </div>
@@ -510,193 +581,77 @@ function App() {
           </form>
 
           <p className="disclaimer">
-            <ShieldCheck size={14} /> Confirmación explícita requerida antes de emitir ante ARCA.
+            <ShieldCheck size={14} /> Prototipo: solo prepara borradores. No autoriza ni emite comprobantes ante ARCA.
           </p>
         </section>
-      </main>
-    </div>
-  );
-}
-
-function DraftCard({
-  response,
-  emisor,
-  onConfirm,
-}: {
-  response: RespuestaChat;
-  emisor?: Emisor;
-  onConfirm: (convId: string) => Promise<RespuestaChat>;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const [emittedFactura, setEmittedFactura] = useState<FacturaEmitida | null>(null);
-  const [estadoEmision, setEstadoEmision] = useState<string | null>(null);
-  const [confirmError, setConfirmError] = useState("");
-
-  const result = response.resultado;
-  if (!result || typeof result !== "object") return null;
-
-  const receptor = result.receptor && typeof result.receptor === "object" ? result.receptor : {};
-  const missing = Array.isArray(result.campos_faltantes)
-    ? result.campos_faltantes.filter((v): v is string => typeof v === "string")
-    : [];
-
-  const canEmit = Boolean(
-    response.capacidades?.emision &&
-      result.accion === "emitir_factura" &&
-      result.requiere_confirmacion &&
-      missing.length === 0 &&
-      response.conversacion_id &&
-      !emittedFactura &&
-      estadoEmision !== "pendiente_verificacion"
-  );
-
-  async function clickConfirm() {
-    if (!canEmit || confirming || !response.conversacion_id) return;
-    setConfirming(true);
-    setConfirmError("");
-    try {
-      const res = await onConfirm(response.conversacion_id);
-      setEstadoEmision(res.estado || "emitida");
-      if (res.factura) setEmittedFactura(res.factura);
-    } catch (err) {
-      setConfirmError(getError(err));
-    } finally {
-      setConfirming(false);
-    }
-  }
-
-  const isAuthorized = Boolean(emittedFactura?.cae);
-  const badgeClass = isAuthorized
-    ? "draft-tag authorized"
-    : estadoEmision === "pendiente_verificacion"
-    ? "draft-tag pending"
-    : canEmit
-    ? "draft-tag ready"
-    : "draft-tag incomplete";
-
-  const badgeText = isAuthorized
-    ? "Autorizado ARCA"
-    : estadoEmision === "pendiente_verificacion"
-    ? "Verificando en ARCA"
-    : canEmit
-    ? "Listo para confirmar"
-    : "Datos incompletos";
-
-  return (
-    <div className={`draft-card ${isAuthorized ? "is-authorized" : ""}`}>
-      <div className="draft-title">
-        <div className="draft-title-left">
-          <span className="letra-badge">{textoSeguro(result.tipo_comprobante, "?")}</span>
-          <div>
-            <strong>{isAuthorized ? "Comprobante autorizado" : "Vista previa fiscal"}</strong>
-            {emittedFactura?.numero_comprobante ? (
-              <small className="mono">
-                PV {String(emittedFactura.punto_venta ?? 1).padStart(4, "0")} · Nº{" "}
-                {String(emittedFactura.numero_comprobante).padStart(8, "0")}
-              </small>
-            ) : (
-              <small>Borrador sujeto a confirmación</small>
-            )}
-          </div>
-        </div>
-        <span className={badgeClass}>{badgeText}</span>
-      </div>
-
-      <div className="draft-grid">
-        <div>
-          <span>COMPROBANTE</span>
-          <strong>
-            Tipo {textoSeguro(result.tipo_comprobante, "A definir")}
-            {emittedFactura?.numero_comprobante ? ` · Nº ${emittedFactura.numero_comprobante}` : ""}
-          </strong>
-        </div>
-        <div>
-          <span>CONCEPTO</span>
-          <strong>{textoSeguro(result.concepto, "A definir")}</strong>
-        </div>
-        <div className="full-span">
-          <span>RECEPTOR</span>
-          <strong>{textoSeguro(receptor.razon_social, "A definir")}</strong>
-          <small>{textoSeguro(receptor.cuit || receptor.dni, "Consumidor final")}</small>
-        </div>
-      </div>
-
-      <div className="amount-row">
-        <span>Total del comprobante</span>
-        <strong className="mono">{numeroARS(result.importe_total)}</strong>
-      </div>
-
-      {emittedFactura?.cae && (
-        <div className="notice success" style={{ marginTop: "0.75rem" }}>
-          <CheckCircle2 size={17} />
-          <span className="mono">
-            <strong>CAE:</strong> {emittedFactura.cae} · <strong>Vto:</strong> {emittedFactura.cae_vencimiento || "-"}
-          </span>
-        </div>
-      )}
-
-      {confirmError && (
-        <div className="notice error" style={{ marginTop: "0.75rem" }}>
-          <CircleAlert size={17} />
-          <span>{confirmError}</span>
-        </div>
-      )}
-
-      {missing.length > 0 && (
-        <div className="missing">
-          <strong>Datos pendientes para habilitar emisión</strong>
-          <ul>
-            {missing.slice(0, 8).map((v, i) => (
-              <li key={`${v}-${i}`}>{v}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="draft-footer">
-        <span>
-          <ShieldCheck size={15} />{" "}
-          {isAuthorized
-            ? "CAE registrado en ARCA"
-            : canEmit
-            ? "Verificá importes y receptor antes de confirmar"
-            : "Completá los datos faltantes"}
-        </span>
-
-        {isAuthorized ? (
-          <button
-            type="button"
-            className="primary-btn"
-            onClick={() =>
-              abrirComprobantePdf({
-                emisor: emisor ?? { id: "" },
-                factura: emittedFactura!,
-                resultado: result,
-              })
-            }
-          >
-            <Download size={15} /> Descargar PDF
-          </button>
-        ) : canEmit ? (
-          <button
-            type="button"
-            onClick={() => void clickConfirm()}
-            disabled={confirming}
-            className="primary-btn"
-          >
-            {confirming ? "Autorizando en ARCA…" : "Confirmar y emitir en ARCA"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="outline-btn"
-            disabled
-            title="Completá los datos requeridos para habilitar la emisión"
-          >
-            {estadoEmision === "pendiente_verificacion" ? "Verificando…" : "Completá los datos"}
-          </button>
+        {activeView === "historial" && (
+          <section className="chat-panel history-panel">
+            <div className="chat-heading">
+              <div className="heading-icon">
+                <FileText size={19} />
+              </div>
+              <div>
+                <h2>Mis comprobantes</h2>
+                <p>Historial registrado para el emisor seleccionado.</p>
+              </div>
+              <button
+                type="button"
+                className="outline-btn history-refresh"
+                onClick={() => setHistoryReload((current) => current + 1)}
+                disabled={loadingFacturas}
+              >
+                Actualizar
+              </button>
+            </div>
+            <HistoryPanel facturas={facturas} loading={loadingFacturas} error={historyError} />
+          </section>
         )}
-      </div>
+        {activeView === "borradores" && (
+          <section className="chat-panel history-panel">
+            <div className="chat-heading">
+              <div className="heading-icon"><ClipboardList size={19} /></div>
+              <div>
+                <h2>Mis borradores</h2>
+                <p>Preparaciones guardadas que todavía no fueron enviadas a ARCA.</p>
+              </div>
+              <button type="button" className="outline-btn history-refresh" onClick={() => setDraftsReload((value) => value + 1)} disabled={loadingBorradores}>Actualizar</button>
+            </div>
+            {loadingBorradores ? (
+              <div className="history-empty"><LoaderCircle className="spin" size={22} /> Cargando borradores…</div>
+            ) : borradoresError ? (
+              <div className="history-empty"><CircleAlert size={20} /> {borradoresError}</div>
+            ) : borradores.length === 0 ? (
+              <div className="history-empty"><ClipboardList size={24} /><strong>No hay borradores guardados</strong><span>Cuando prepares una factura con datos completos, aparecerá aquí para que puedas recuperarla.</span></div>
+            ) : (
+              <div className="history-list">
+                {borradores.map((item) => {
+                  const f = item.pending_factura;
+                  const tipo = f.tipo_operacion === "nota_credito" ? "Nota de crédito" : f.tipo_operacion === "nota_debito" ? "Nota de débito" : "Factura";
+                  const receptor = f.receptor?.razon_social || f.receptor?.condicion_iva || "Receptor sin identificar";
+                  const fecha = item.created_at ? new Date(item.created_at).toLocaleString("es-AR") : "Fecha no informada";
+                  return (
+                    <article className="history-card" key={item.id}>
+                      <div className="history-card-head"><div><strong>{tipo} {f.tipo_comprobante || ""}</strong><small>{receptor}</small></div><span className="history-status pending">Borrador</span></div>
+                      <div className="history-card-body"><span>{textoSeguro(f.concepto, "Concepto pendiente")}</span><span>{numeroARS(f.importe_total)}</span></div>
+                      <div className="history-card-foot">
+                        <small>{fecha}</small>
+                        <div className="draft-actions">
+                          <button type="button" className="text-btn" onClick={() => void openSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null}>
+                            {openingDraftId === item.id ? "Abriendo…" : "Abrir borrador"}
+                          </button>
+                          <button type="button" className="text-btn danger-btn" onClick={() => void deleteSavedDraft(item.id)} disabled={openingDraftId !== null || deletingDraftId !== null} aria-label="Eliminar borrador">
+                            <Trash2 size={14} /> {deletingDraftId === item.id ? "Eliminando…" : "Eliminar"}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
     </div>
   );
 }

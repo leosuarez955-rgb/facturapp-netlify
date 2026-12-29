@@ -1,28 +1,40 @@
-# Facturapp — frontend para Netlify
+# Facturapp — prototipo de asistencia para facturación
 
-Frontend nuevo y mínimo de Facturapp con React + Vite, pensado para desplegarse en Netlify y reutilizar el proyecto Supabase existente. No incluye backend, claves privadas ni funciones de emisión.
+Frontend React + Vite para ayudar a monotributistas, profesionales independientes y pequeños comercios a preparar borradores de comprobantes y comprender sus datos fiscales desde el celular.
+
+## Alcance de esta versión
+
+- Inicio de sesión con Supabase Auth.
+- Selección del emisor autorizado para la cuenta.
+- Asistente conversacional para preparar borradores de facturas y notas.
+- Identificación de datos faltantes y presentación de importes estimados.
+- Recuperación de conversaciones y borradores web guardados.
+- Vista separada de borradores y consulta de solo lectura del historial de comprobantes registrados.
+- **No emite comprobantes, no solicita CAE ni genera comprobantes fiscales válidos.**
+- La vista previa es un borrador de trabajo; no equivale a un comprobante ni acredita una operación fiscal.
 
 ## Configuración local
+
 1. Instalar Node.js 20.19+ (LTS).
 2. Copiar `.env.example` a `.env.local`.
-3. Completar `VITE_SUPABASE_ANON_KEY` con la clave **publicable/anon** del proyecto Supabase. Nunca usar `service_role` ni una clave secreta en el frontend.
-4. Ejecutar `npm install`, `npm run dev`.
+3. Completar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con los valores públicos del proyecto. Nunca usar `service_role` ni una clave secreta en el frontend.
+4. Ejecutar `npm install` y `npm run dev`.
 5. Validar con `npm test` y `npm run build`.
 
-## Despliegue en Netlify
-1. Subir este proyecto a un repositorio GitHub nuevo (o importar la carpeta desde Git).
-2. En Netlify, Add new site → Import an existing project → elegir el repositorio.
-3. Build command: `npm run build`; publish directory: `dist`.
-4. En Site configuration → Environment variables, agregar:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-5. Deploy preview primero. No configurar producción hasta validar login y chat.
+## Seguridad y despliegue
 
-## IMPORTANTE: autorizar el dominio en la Edge Function existente
-La función `chat-api` actual tiene una lista de orígenes permitidos codificada en `ALLOWED_ORIGINS`. Antes de que funcione el chat desde el dominio Netlify, el administrador deberá agregar el dominio exacto del sitio (por ejemplo `https://nombre-del-sitio.netlify.app`) a esa lista y desplegar la función actualizada. No cambiar los secretos, las políticas RLS ni la base de datos para esta tarea. No deshabilitar CORS.
+La rama incorpora bloqueo de confirmación y emisión para el prototipo, además de una barrera fail-closed en `emitir-factura`. **Estos cambios de backend todavía no están desplegados en Supabase** y, por lo tanto, no protegen la función que actualmente está publicada.
 
-## Límites intencionales
-- Usa exclusivamente `chat-api` para las operaciones de chat y listado de emisores.
-- La sesión se maneja con Supabase Auth.
-- No se implementa confirmación ni emisión de comprobantes. El backend existente responde `409` si se intenta confirmar.
-- La app solo presenta borradores preliminares y respuestas del asistente.
+La rama también incorpora idempotencia durable para los turnos del chat. Requiere aplicar primero la migración `20261218090000_chat_interactions_idempotency.sql` en un entorno aislado y desplegar luego la Edge Function compatible. La migración no fue ejecutada y la función no fue desplegada.
+
+No fusionar ni desplegar a producción hasta completar la validación controlada. Mantener secretos exclusivamente en Supabase. No deshabilitar CORS como solución de seguridad.
+
+## Pendientes del prototipo
+
+1. Validar la migración y la integración de idempotencia del chat en un entorno aislado.
+2. Completar la revisión de seguridad de las Edge Functions desplegadas.
+3. Diseñar una agenda persistente de clientes con permisos y RLS.
+4. Mejorar la experiencia móvil y los mensajes de error.
+5. Incorporar información fiscal y recordatorios como módulos opcionales.
+
+La emisión ante ARCA permanece bloqueada. No activar `FACTURAPP_EMISSION_ENABLED` ni realizar pruebas con comprobantes reales.

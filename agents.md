@@ -1,25 +1,42 @@
-# Instrucciones para agentes
+# Guía de mantenimiento de Facturapp
 
-## Proyecto
-Facturapp: aplicación web/móvil conversacional de facturación electrónica argentina integrada con ARCA (WSAA/WSFEv1, RG 5616).
-Frontend en React + Vite + TypeScript desplegado en Netlify. Backend en Supabase (PostgreSQL, Vault y Edge Functions).
+## Propósito del producto
+Facturapp es una PWA mobile-first para monotributistas, profesionales independientes y pequeños comercios de Argentina. Debe ayudar a personas sin conocimientos contables a preparar borradores de comprobantes, recuperar su trabajo y entender los datos que necesitan completar.
 
-## Estructura clave
-- `src/App.tsx`: Pantalla de login, selector de emisor, chat de emisión y tarjeta de comprobante (`DraftCard`).
-- `src/lib/chat.ts`: Cliente de la Edge Function `chat-api` (`listarEmisores`, `enviarMensaje`, `confirmarFactura`, tipos).
-- `src/lib/supabase.ts`: Inicialización de Supabase Auth con variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-- `src/lib/comprobantePdf.ts`: Generador de comprobante A4 imprimible con código QR oficial de ARCA en Base64.
-- `src/styles.css`: Hoja de estilos principal (estética bancaria clara, mobile-first).
+El prototipo prioriza simplicidad, claridad y operación de bajo costo. No debe transformarse en un sistema contable complejo.
 
-## Comandos
-- Instalar: `npm install` (usar `npm ci` si existe `package-lock.json`)
-- Desarrollo: `npm run dev`
-- Build: `npm run build` (incluye chequeo de tipos con `tsc`)
+## Arquitectura actual
+- Frontend: React, TypeScript y Vite; despliegue previsto en Netlify.
+- Backend: Supabase Auth, PostgreSQL y Edge Functions.
+- `src/App.tsx`: interfaz principal, autenticación, selector de emisor, asistente, borradores e historial.
+- `src/lib/chat.ts`: cliente autenticado de `chat-api`, validación defensiva de respuestas y tipos del dominio.
+- `src/lib/supabase.ts`: inicialización del cliente Supabase con variables públicas `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+- `src/lib/comprobantePdf.ts`: generación del PDF/representación visual existente. No modificar su lógica fiscal ni el QR ARCA sin revisión específica.
+- `supabase/functions/chat-api/index.ts`: API autenticada para emisores, historial, recuperación de conversaciones/borradores y turnos del chat.
+- `supabase/functions/emitir-factura/index.ts`, `verificar-pendientes` y `wsaa-token`: componentes heredados de integración ARCA; no habilitar ni ampliar emisión dentro del prototipo.
+- `supabase/migrations`: cambios versionados de base de datos. Nunca ejecutar migraciones remotas sin aprobación específica.
 
-## Reglas
-- Antes de abrir un PR, ejecutar `npm run build` (y `npm run test` si está configurado) y reportar cualquier error.
-- Mantener la estética bancaria clara de `src/styles.css` y el diseño responsivo mobile-first (no volver a temas oscuros ni neón).
-- No modificar la lógica fiscal ni el formato del payload QR de ARCA en `src/lib/comprobantePdf.ts` sin aprobación explícita.
-- No agregar secretos, claves, certificados PEM ni tokens al repositorio.
-- No modificar migraciones de base de datos existentes; crear nuevas si hace falta.
-- Describir en el PR cualquier cambio que requiera actualizar o redesplegar Edge Functions en Supabase (`chat-api`, `emitir-factura`).
+## Reglas funcionales y de seguridad
+- El flujo del prototipo termina en un borrador revisable. No autorizar ni emitir comprobantes reales.
+- Mantener la emisión bloqueada y no activar `FACTURAPP_EMISSION_ENABLED`.
+- No enviar CUIL/CUIT real ni credenciales a pruebas automatizadas. Usar datos ficticios.
+- Nunca incluir `service_role`, claves privadas, certificados, tokens ni secretos en el frontend o en Git.
+- Todas las operaciones deben validar sesión, propiedad del emisor y alcance de la conversación.
+- No tratar errores de red/ARCA como rechazos fiscales confirmados.
+- No alterar el formato QR de `comprobantePdf.ts` sin revisar el impacto.
+- No ejecutar SQL, migraciones, cambios de RLS, secretos ni despliegues remotos sin autorización concreta.
+- Trabajar en ramas y PR; no fusionar ni desplegar a producción sin autorización.
+- No agregar servicios pagos ni dependencias innecesarias.
+
+## Idempotencia del chat
+La rama de prototipo incorpora una migración y RPC para reservar, completar y liberar interacciones del chat. La función desplegada debe ser compatible con esa migración. Orden obligatorio: validar esquema y migración en un entorno aislado; aplicar migración; luego desplegar la función correspondiente. No desplegar solo una parte del conjunto.
+
+La idempotencia del chat no cubre la emisión ARCA.
+
+## Calidad
+- Ejecutar `npm test` y `npm run build` para cambios frontend.
+- Ejecutar `deno check` para las Edge Functions modificadas.
+- Ejecutar las pruebas SQL y de concurrencia para cambios de idempotencia.
+- Mantener las pruebas automatizadas deterministas y sin datos personales reales.
+- Documentar explícitamente todo cambio que requiera migración o despliegue remoto.
+- Preferir cambios pequeños, revisables y con una razón concreta; no reescribir módulos completos para resolver problemas puntuales.

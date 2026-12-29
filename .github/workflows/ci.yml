@@ -1,0 +1,81 @@
+name: Facturapp checks
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20.19"
+      - name: Install dependencies
+        run: npm install
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name, v.severity, JSON.stringify(v.fixAvailable));"
+      - name: Run tests
+        run: npm test
+      - name: Build frontend
+        run: npm run build
+      - name: Check that private server keys are absent from frontend
+        run: |
+          if grep -R -n -E 'SUPABASE_SERVICE_ROLE_KEY|service_role' --include='*.ts' --include='*.tsx' src; then
+            echo "A private Supabase key reference was found in frontend source."
+            exit 1
+          fi
+
+
+  chat-idempotency-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: facturapp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d facturapp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run chat idempotency SQL integration tests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d facturapp_test -v ON_ERROR_STOP=1 -f supabase/tests/chat_interactions_idempotency.sql
+      - name: Run concurrent chat idempotency tests
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/tests/chat_interactions_concurrency.sh
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: |
+          deno check --node-modules-dir=auto supabase/functions/chat-api/index.ts
+          deno check --node-modules-dir=auto supabase/functions/emitir-factura/index.ts
+          deno check --node-modules-dir=auto supabase/functions/verificar-pendientes/index.ts
+          deno check --node-modules-dir=auto supabase/functions/wsaa-token/index.ts
