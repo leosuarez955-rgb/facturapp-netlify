@@ -1471,6 +1471,52 @@ select {
   }
 }
 
+/* Mantener visible el estado de sesión incluso en móviles estrechos. */
+@media (max-width: 420px) {
+  .topbar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .brand {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .topbar .brand-mark {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .topbar .brand strong {
+    font-size: 14px;
+  }
+
+  .topbar .brand span {
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topbar .connection {
+    font-size: 9px;
+    gap: 5px;
+    padding: 4px 6px;
+    white-space: nowrap;
+  }
+
+  .topbar .icon-btn {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+}
+
 
 /* Selector compacto de emisor */
 .emisor-compacto {
