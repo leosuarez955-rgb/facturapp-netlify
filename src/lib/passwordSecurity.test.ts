@@ -29,7 +29,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("envía solo el prefijo SHA-1 y rechaza una contraseña encontrada", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:4\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:4\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -47,7 +47,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("acepta una contraseña no encontrada o una entrada de padding con contador cero", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:0\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:0\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -91,10 +91,11 @@ describe("verificación de contraseñas filtradas", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const pending = verificarPasswordNoFiltrada(password);
+    const resultado = expect(pending).rejects.toThrow(/tardando demasiado/);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await vi.advanceTimersByTimeAsync(10_000);
 
-    await expect(pending).rejects.toThrow(/tardando demasiado/);
+    await resultado;
     expect(receivedSignal?.aborted).toBe(true);
   });
 });
