@@ -1,4 +1,5 @@
 const PWNED_PASSWORDS_RANGE_URL = "https://api.pwnedpasswords.com/range/";
+const PWNED_PASSWORDS_TIMEOUT_MS = 10_000;
 
 export async function verificarPasswordNoFiltrada(password: string): Promise<void> {
   if (password.length < 12) {
@@ -20,22 +21,36 @@ export async function verificarPasswordNoFiltrada(password: string): Promise<voi
   const prefix = hash.slice(0, 5);
   const suffix = hash.slice(5);
 
-  let response: Response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), PWNED_PASSWORDS_TIMEOUT_MS);
+  let responseBody: string;
+
   try {
-    response = await fetch(`${PWNED_PASSWORDS_RANGE_URL}${prefix}`, {
+    const response = await fetch(`${PWNED_PASSWORDS_RANGE_URL}${prefix}`, {
       method: "GET",
       headers: { "Add-Padding": "true" },
       cache: "no-store",
+      signal: controller.signal,
     });
-  } catch {
+
+    if (!response.ok) {
+      throw new Error("HTTP_STATUS");
+    }
+
+    responseBody = await response.text();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error("La verificación de seguridad está tardando demasiado. No se creó la cuenta; intentá nuevamente.");
+    }
+    if (error instanceof Error && error.message === "HTTP_STATUS") {
+      throw new Error("El servicio de verificación de contraseñas no está disponible. No se creó la cuenta; intentá nuevamente más tarde.");
+    }
     throw new Error("No pudimos comprobar si la contraseña aparece en filtraciones conocidas. No se creó la cuenta; intentá nuevamente.");
+  } finally {
+    clearTimeout(timeoutId);
   }
 
-  if (!response.ok) {
-    throw new Error("El servicio de verificación de contraseñas no está disponible. No se creó la cuenta; intentá nuevamente más tarde.");
-  }
-
-  const matches = (await response.text()).split(/\r?\n/);
+  const matches = responseBody.split(/\r?\n/);
   const isCompromised = matches.some((line) => {
     const [candidate, countText] = line.trim().split(":");
     return candidate?.toUpperCase() === suffix && Number(countText) > 0;
