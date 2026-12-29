@@ -53,8 +53,9 @@ create table public.mensajes (
   meta_message_id text
 );
 
-\ir ../migrations/20261218170637_chat_interactions_idempotency.sql
-\ir ../migrations/20261222100000_atomic_web_conversation_claim.sql
+\ir ../migrations/20261221181906_chat_interactions_idempotency_20261218170637.sql
+\ir ../migrations/20261221181916_atomic_web_conversation_claim_20261222100000.sql
+\ir ../migrations/20261229120000_validate_chat_interaction_payload_hash.sql
 
 begin;
 

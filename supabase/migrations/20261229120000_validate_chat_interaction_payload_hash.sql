@@ -1,63 +1,20 @@
--- Facturapp: durable idempotency for web chat turns.
--- This migration is already recorded in Supabase as version 20261218170637.
+-- Explicitly reject NULL hashes; regex predicates evaluate to NULL for NULL input.
 
-create table if not exists public.chat_interactions (
-  conversation_id uuid not null references public.conversaciones(id) on delete cascade,
-  interaction_id uuid not null,
-  emisor_id uuid not null references public.emisores(id) on delete cascade,
-  payload_hash text not null check (payload_hash ~ '^[0-9a-f]{64}$'),
-  status text not null check (status in ('processing', 'retryable', 'completed')),
-  lease_token uuid,
-  lease_until timestamptz,
-  response jsonb,
-  created_at timestamptz not null default pg_catalog.now(),
-  updated_at timestamptz not null default pg_catalog.now(),
-  primary key (interaction_id),
-  check (
-    (status = 'completed' and response is not null and lease_token is null and lease_until is null)
-    or
-    (status = 'processing' and response is null and lease_token is not null and lease_until is not null)
-    or
-    (status = 'retryable' and response is null and lease_token is null and lease_until is null)
-  )
-);
+-- New migration: do not rewrite already-applied migration bodies.
 
-create index if not exists chat_interactions_emisor_created_idx
-  on public.chat_interactions (emisor_id, created_at desc);
-
--- A conversation processes only one distinct message at a time.
-create unique index if not exists chat_interactions_one_processing_per_conversation
-  on public.chat_interactions (conversation_id)
-  where status = 'processing';
-
-alter table public.chat_interactions enable row level security;
-revoke all on table public.chat_interactions from public, anon, authenticated;
-grant select, insert, update, delete on public.chat_interactions to service_role;
-
-create or replace function public.claim_chat_interaction(
-  p_conversation_id uuid,
-  p_emisor_id uuid,
-  p_interaction_id uuid,
-  p_payload_hash text,
-  p_lease_token uuid
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
+CREATE OR REPLACE FUNCTION public.claim_chat_interaction(p_conversation_id uuid, p_emisor_id uuid, p_interaction_id uuid, p_payload_hash text, p_lease_token uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
 declare
   v_conversation public.conversaciones%rowtype;
   v_interaction public.chat_interactions%rowtype;
 begin
-  if p_conversation_id is null
-     or p_emisor_id is null
-     or p_interaction_id is null
-     or p_lease_token is null
-     or p_payload_hash is null
-     or pg_catalog.length(p_payload_hash) <> 64
-     or p_payload_hash !~ '^[0-9a-f]{64}' then
-    raise exception 'invalid interaction credentials';
+  if p_payload_hash is null
+     or p_payload_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'invalid payload hash';
   end if;
 
   select * into v_conversation
@@ -157,33 +114,19 @@ begin
 end;
 $function$;
 
--- Validate all completion credentials, then lock the open conversation before persisting.
-create or replace function public.complete_chat_interaction(
-  p_conversation_id uuid,
-  p_emisor_id uuid,
-  p_interaction_id uuid,
-  p_payload_hash text,
-  p_lease_token uuid,
-  p_user_content text,
-  p_assistant_content text,
-  p_pending jsonb,
-  p_keep_pending boolean,
-  p_response jsonb
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $function$
+CREATE OR REPLACE FUNCTION public.complete_chat_interaction(p_conversation_id uuid, p_emisor_id uuid, p_interaction_id uuid, p_payload_hash text, p_lease_token uuid, p_user_content text, p_assistant_content text, p_pending jsonb, p_keep_pending boolean, p_response jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
 declare
   v_interaction public.chat_interactions%rowtype;
 begin
   if p_user_content is null or pg_catalog.length(p_user_content) > 4000
      or p_assistant_content is null or pg_catalog.length(p_assistant_content) > 2000
      or p_payload_hash is null
-     or pg_catalog.length(p_payload_hash) <> 64
-     or p_payload_hash !~ '^[0-9a-f]{64}'
-     or p_lease_token is null
+     or p_payload_hash !~ '^[0-9a-f]{64}$'
      or p_response is null then
     raise exception 'invalid interaction payload';
   end if;
@@ -243,33 +186,10 @@ begin
 end;
 $function$;
 
-create or replace function public.release_chat_interaction(
-  p_conversation_id uuid,
-  p_interaction_id uuid,
-  p_lease_token uuid
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-begin
-  update public.chat_interactions
-  set status = 'retryable',
-      lease_token = null,
-      lease_until = null,
-      updated_at = pg_catalog.now()
-  where conversation_id = p_conversation_id
-    and interaction_id = p_interaction_id
-    and status = 'processing'
-    and lease_token = p_lease_token;
-  return found;
-end;
-$function$;
+REVOKE ALL ON FUNCTION public.claim_chat_interaction(uuid, uuid, uuid, text, uuid) FROM PUBLIC, anon, authenticated;
 
-revoke all on function public.claim_chat_interaction(uuid, uuid, uuid, text, uuid) from public, anon, authenticated;
-revoke all on function public.complete_chat_interaction(uuid, uuid, uuid, text, uuid, text, text, jsonb, boolean, jsonb) from public, anon, authenticated;
-revoke all on function public.release_chat_interaction(uuid, uuid, uuid) from public, anon, authenticated;
-grant execute on function public.claim_chat_interaction(uuid, uuid, uuid, text, uuid) to service_role;
-grant execute on function public.complete_chat_interaction(uuid, uuid, uuid, text, uuid, text, text, jsonb, boolean, jsonb) to service_role;
-grant execute on function public.release_chat_interaction(uuid, uuid, uuid) to service_role;
+REVOKE ALL ON FUNCTION public.complete_chat_interaction(uuid, uuid, uuid, text, uuid, text, text, jsonb, boolean, jsonb) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.claim_chat_interaction(uuid, uuid, uuid, text, uuid) TO service_role;
+
+GRANT EXECUTE ON FUNCTION public.complete_chat_interaction(uuid, uuid, uuid, text, uuid, text, text, jsonb, boolean, jsonb) TO service_role;
