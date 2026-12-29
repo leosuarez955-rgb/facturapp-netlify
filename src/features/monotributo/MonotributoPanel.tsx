@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { AlertTriangle, CheckCircle2, CircleAlert, Gauge, LoaderCircle, Plus, RefreshCw, Save, TrendingUp } from "lucide-react";
 import { calcularResumenMonotributo, formatearARS } from "./monotributoCalculations";
 import {
@@ -77,7 +78,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
     }
   }
 
-  async function guardarIngreso(event: React.FormEvent<HTMLFormElement>) {
+  async function guardarIngreso(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(importe.replace(",", "."));
     if (!emisorId || !userId || !Number.isFinite(amount) || amount <= 0 || !fecha) return;
