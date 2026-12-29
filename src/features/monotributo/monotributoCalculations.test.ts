@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularResumenMonotributo } from "./monotributoCalculations";
+import { calcularResumenMonotributo, obtenerProximaRecategorizacion } from "./monotributoCalculations";
 import type { MonotributoEscala, MonotributoIngreso } from "./monotributoApi";
 
 const escala: MonotributoEscala[] = [{
@@ -71,5 +71,39 @@ describe("calcularResumenMonotributo", () => {
 
     expect(sinCategoria.tope).toBeNull();
     expect(sinVigencia.tope).toBeNull();
+  });
+});
+
+describe("obtenerProximaRecategorizacion", () => {
+  it("calcula el próximo vencimiento de febrero desde diciembre", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2026, 11, 29, 12))).toEqual({
+      fecha: "2027-02-05",
+      mes: "febrero",
+      diasRestantes: 38,
+    });
+  });
+
+  it("considera el propio día 5 como fecha límite", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2027, 1, 5, 12))).toEqual({
+      fecha: "2027-02-05",
+      mes: "febrero",
+      diasRestantes: 0,
+    });
+  });
+
+  it("pasa al período de agosto después del vencimiento de febrero", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2027, 1, 6, 12))).toEqual({
+      fecha: "2027-08-05",
+      mes: "agosto",
+      diasRestantes: 180,
+    });
+  });
+
+  it("pasa a febrero del año siguiente después del vencimiento de agosto", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2027, 7, 6, 12))).toEqual({
+      fecha: "2028-02-05",
+      mes: "febrero",
+      diasRestantes: 183,
+    });
   });
 });
