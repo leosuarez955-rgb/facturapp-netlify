@@ -64,7 +64,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("falla de forma segura si el servicio no responde", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network error")));
 
-    await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/No se creó la cuenta/);
+    await expect(verificarPasswordNoFiltrada(password)).rejects.toThrow(/No se pudo completar la operación/);
   });
 
   it("informa si el servicio responde con un error HTTP", async () => {
