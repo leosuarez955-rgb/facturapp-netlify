@@ -74,5 +74,5 @@ No está demostrado que el nombre de la rama destino sea la causa. El nombre exa
 
 ## 9. Registro de cambios de este documento
 
-- 2026-12-29: creación inicial a partir de la auditoría y de la revisión de Netlify y GitHub.
+- 2026-12-28: creación inicial a partir de la auditoría y de la revisión de Netlify y GitHub.
 - 2026-12-28: verifiqué PR #19 y su rama destino; confirmé el bloqueo HTTP 423 de `emitir-factura`, los historiales de migraciones (28 producción / 9 staging) y la selección de Supabase staging en las ramas de preview revisadas. Dejé sin resolver la causa del preview ausente y la reproducibilidad completa del esquema. Corregí la extensión del archivo a `.md`.
