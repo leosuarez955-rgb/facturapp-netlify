@@ -1468,3 +1468,51 @@ select {
     margin-left: 0;
   }
 }
+
+
+/* Selector compacto de emisor */
+.emisor-compacto {
+  margin: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.emisor-compacto summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.emisor-compacto summary::-webkit-details-marker {
+  display: none;
+}
+
+.emisor-compacto summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emisor-compacto-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.emisor-compacto-body select {
+  width: 100%;
+}
+
+@media (max-width: 800px) {
+  .sidebar {
+    display: none;
+  }
+}
