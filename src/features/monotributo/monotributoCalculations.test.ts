@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { calcularResumenMonotributo } from "./monotributoCalculations";
+import type { MonotributoEscala, MonotributoIngreso } from "./monotributoApi";
+
+const escala: MonotributoEscala[] = [{
+  categoria: "A",
+  tope_ingresos: 1000,
+  vigencia_desde: "2026-08-01",
+  vigencia_hasta: null,
+  estado: "activa",
+}];
+
+function ingreso(id: string, fecha: string, importe: number): MonotributoIngreso {
+  return {
+    id,
+    emisor_id: "emisor-test",
+    fecha,
+    importe_computable: importe,
+    descripcion: null,
+    origen: "manual",
+    created_at: fecha,
+  };
+}
+
+describe("calcularResumenMonotributo", () => {
+  const ahora = new Date(2026, 11, 29, 12);
+
+  it("calcula saldo y alerta al alcanzar el 80 % del tope", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("1", "2026-12-10", 500),
+      ingreso("2", "2026-10-10", 300),
+    ], "A", escala, ahora);
+
+    expect(resumen.acumulado12Meses).toBe(800);
+    expect(resumen.restante).toBe(200);
+    expect(resumen.porcentaje).toBe(80);
+    expect(resumen.alerta).toBe("atencion");
+  });
+
+  it("no incluye ingresos anteriores a la ventana móvil ni fechas futuras", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("1", "2026-12-10", 300),
+      ingreso("2", "2025-12-28", 400),
+      ingreso("3", "2027-01-02", 200),
+    ], "A", escala, ahora);
+
+    expect(resumen.acumulado12Meses).toBe(300);
+    expect(resumen.acumuladoAnual).toBe(300);
+  });
+
+  it("usa el tope de la categoría guardada y alerta al llegar al 100 %", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("1", "2026-12-10", 1000),
+      ingreso("2", "2026-12-20", 50),
+    ], "A", escala, ahora);
+
+    expect(resumen.tope).toBe(1000);
+    expect(resumen.restante).toBe(0);
+    expect(resumen.porcentaje).toBe(100);
+    expect(resumen.alerta).toBe("limite");
+  });
+
+  it("no calcula un tope si no hay categoría o escala vigente", () => {
+    const sinCategoria = calcularResumenMonotributo([], null, escala, ahora);
+    const sinVigencia = calcularResumenMonotributo([], "A", [{
+      ...escala[0],
+      vigencia_desde: "2027-01-01",
+    }], ahora);
+
+    expect(sinCategoria.tope).toBeNull();
+    expect(sinVigencia.tope).toBeNull();
+  });
+});
