@@ -10,11 +10,37 @@ export type MonotributoResumen = {
   meses: { clave: string; etiqueta: string; total: number }[];
 };
 
+export type ProximaRecategorizacion = {
+  fecha: string;
+  mes: "febrero" | "agosto";
+  diasRestantes: number;
+};
+
 function fechaLocal(fecha: Date): string {
   const year = fecha.getFullYear();
   const month = String(fecha.getMonth() + 1).padStart(2, "0");
   const day = String(fecha.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+export function obtenerProximaRecategorizacion(ahora = new Date()): ProximaRecategorizacion {
+  const hoy = fechaLocal(ahora);
+  const anio = ahora.getFullYear();
+  const fechas = [
+    { fecha: `${anio}-02-05`, mes: "febrero" as const },
+    { fecha: `${anio}-08-05`, mes: "agosto" as const },
+    { fecha: `${anio + 1}-02-05`, mes: "febrero" as const },
+  ];
+  const proxima = fechas.find((item) => item.fecha >= hoy) ?? fechas[2];
+  const [year, month, day] = proxima.fecha.split("-").map(Number);
+  const [todayYear, todayMonth, todayDay] = hoy.split("-").map(Number);
+  const fechaUTC = Date.UTC(year, month - 1, day);
+  const hoyUTC = Date.UTC(todayYear, todayMonth - 1, todayDay);
+
+  return {
+    ...proxima,
+    diasRestantes: Math.round((fechaUTC - hoyUTC) / 86_400_000),
+  };
 }
 
 export function calcularResumenMonotributo(
