@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, CircleAlert, Gauge, LoaderCircle, Plus, RefreshCw, Save, TrendingUp } from "lucide-react";
-import { calcularResumenMonotributo, formatearARS } from "./monotributoCalculations";
+import { AlertTriangle, CalendarDays, CheckCircle2, CircleAlert, Gauge, LoaderCircle, Plus, RefreshCw, Save, TrendingUp } from "lucide-react";
+import { calcularResumenMonotributo, formatearARS, obtenerProximaRecategorizacion } from "./monotributoCalculations";
 import {
   cargarMonotributo,
   guardarCategoriaMonotributo,
@@ -56,6 +56,14 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [emisorId, reload]);
+
+  const proximaRecategorizacion = obtenerProximaRecategorizacion();
+  const fechaRecategorizacion = new Date(`${proximaRecategorizacion.fecha}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
+  const mensajeRecategorizacion = proximaRecategorizacion.diasRestantes === 0
+    ? "El plazo vence hoy."
+    : proximaRecategorizacion.diasRestantes === 1
+      ? "Falta 1 día."
+      : `Faltan ${proximaRecategorizacion.diasRestantes} días.`;
 
   const resumen = useMemo(
     () => calcularResumenMonotributo(data.ingresos, data.categoria, data.escalas),
@@ -143,6 +151,8 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
               </button>
             </div>
           </section>
+
+          <div className="notice"><CalendarDays size={17} /><span><strong>Próxima recategorización: hasta el {fechaRecategorizacion}.</strong> {mensajeRecategorizacion} Evaluá los últimos 12 meses y los demás parámetros. Si corresponde, el trámite se realiza en el portal de ARCA; Facturapp no lo presenta por vos.</span></div>
 
           {resumen.tope === null ? (
             <div className="notice"><CircleAlert size={17} /><span>Elegí y guardá la categoría para calcular el tope correspondiente.</span></div>
