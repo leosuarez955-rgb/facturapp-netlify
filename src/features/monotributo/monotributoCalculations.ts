@@ -57,7 +57,7 @@ export function calcularResumenMonotributo(
     const fecha = new Date(ahora.getFullYear(), ahora.getMonth() - (11 - index), 1);
     const clave = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`;
     const total = valores
-      .filter((ingreso) => ingreso.fecha.startsWith(clave))
+      .filter((ingreso) => ingreso.fecha.startsWith(clave) && ingreso.fecha >= desde12)
       .reduce((sum, ingreso) => sum + ingreso.importe, 0);
     return {
       clave,
