@@ -1820,18 +1820,9 @@ body,
   color: #ffffff;
 }
 
-/* Reemplaza el subtítulo anterior, que mencionaba a ARCA, sin tocar JSX. */
 .topbar .brand span {
   color: var(--fp-sky-soft);
-  font-size: 0;
-}
-
-.topbar .brand span::after {
-  content: "Asistente administrativo";
-  display: block;
   font-size: 11px;
-  line-height: 1.2;
-  margin-top: 2px;
 }
 
 .topbar .brand-mark {
