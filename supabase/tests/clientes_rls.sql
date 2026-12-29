@@ -41,7 +41,6 @@ alter default privileges for role supabase_admin in schema public grant execute 
 
 \ir ../migrations/20261221181911_agenda_clientes_20261218211726.sql
 \ir ../migrations/20261221181925_clientes_least_privilege_staging.sql
-\ir ../migrations/20261221183951_revoke_unsafe_public_table_grants_20261221.sql
 \ir ../proposals/20261221142850_harden_public_default_privileges.sql
 \ir ../migrations/20261223184359_account_scoped_client_agenda.sql
 
