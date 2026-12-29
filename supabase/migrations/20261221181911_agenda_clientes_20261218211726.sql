@@ -27,8 +27,6 @@ create index clientes_emisor_nombre_idx
 
 alter table public.clientes enable row level security;
 
--- Las políticas de clientes consultan emisores para validar la titularidad.
--- Se concede solo SELECT; la política RLS existente limita las filas al dueño.
 grant select on table public.emisores to authenticated;
 
 create policy "Owners can read their clients"
@@ -78,8 +76,8 @@ create policy "Owners can delete their clients"
     )
   );
 
-revoke all privileges on table public.clientes from public, anon, authenticated, service_role;
-grant select, insert, update, delete on table public.clientes to authenticated, service_role;
+revoke all on table public.clientes from anon;
+grant select, insert, update, delete on table public.clientes to authenticated;
 
 create or replace function public.set_clientes_updated_at()
 returns trigger

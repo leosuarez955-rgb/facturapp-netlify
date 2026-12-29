@@ -1,76 +1,35 @@
-# Inventario de historial de migraciones Supabase
+# Registro de migraciones de Facturapp — staging
 
-**Corte verificado:** 21/12/2026  
-**Proyecto:** `facturacion-arca-whatsapp` (`vjotksbiyfeuwgntxsww`)  
-**Repositorio:** `leosuarez955-rgb/facturapp-netlify`
+**Proyecto:** `facturapp-staging`  
+**Project ref:** `mqnsrtbqdeglikzkujho`  
+**Verificación:** 29/12/2026, consulta de solo lectura a `supabase_migrations.schema_migrations`.
 
-## Diagnóstico
+## Estado observado
 
-El historial remoto registra **28 migraciones**. La carpeta `supabase/migrations` de esta rama contiene solo **4 archivos**:
+El ledger remoto contiene **9 migraciones aplicadas**. Los archivos bajo `supabase/migrations/` se reconstruyen desde el contenido `statements[1]` devuelto por ese ledger. Longitudes y MD5 sirven como control de integridad del contenido recuperado, no como autenticación criptográfica.
 
-| Versión | Archivo local | Estado remoto |
-|---|---|---|
-| `20261218170637` | `20261218170637_chat_interactions_idempotency.sql` | Aplicada |
-| `20261218211726` | `20261218211726_agenda_clientes.sql` | Aplicada |
-| `20261221142849` | `20261221142849_revoke_excess_client_table_privileges.sql` | Pendiente |
-| `20261221142850` | `20261221142850_harden_public_default_privileges.sql` | Pendiente |
+| Versión | Nombre remoto | Caracteres | MD5 del SQL |
+|---|---|---:|---|
+| 20261221181900 | baseline_public_schema_20261217 | 14149 | `7a19233c69dcd5ba58a33e5df8609064` |
+| 20261221181906 | chat_interactions_idempotency_20261218170637 | 9006 | `cec4fc227f75095859c5668f92467ab2` |
+| 20261221181911 | agenda_clientes_20261218211726 | 2843 | `53282f872a8115ed784f7a7d60bc27d5` |
+| 20261221181916 | atomic_web_conversation_claim_20261222100000 | 5496 | `6c8a2c45b68f30e320fd917e81d083cb` |
+| 20261221181925 | clientes_least_privilege_staging | 401 | `8547b13f0d77c3ce274ae5fac39b112b` |
+| 20261221183951 | revoke_unsafe_public_table_grants_20261221 | 937 | `de3a1b0e8ece7f6e93ee657e4e49a4f8` |
+| 20261223184359 | account_scoped_client_agenda | 3495 | `8898b03a53cb20ed502ea366827c8c1b` |
+| 20261223214201 | allow_multiple_issuers_per_account | 336 | `fcf9d67bb80b8f922fc3180073e9f28c` |
+| 20261227201136 | harden_security_definer_search_paths | 1167 | `7e9d31f096af9cd3fcd853a5cdde39a9` |
 
-Por lo tanto, **26 migraciones remotas históricas no tienen su archivo SQL correspondiente en el repositorio**. El directorio actual no es un historial completo ni permite reconstruir de forma reproducible una base vacía.
+## Alcance y advertencias
 
-## Recuperación parcial en repositorio separado
+- La primera migración es un **baseline público** de 14.149 caracteres, capturado originalmente desde el proyecto `vjotksbiyfeuwgntxsww` el 17/12/2026. Staging registra ese SQL como su primer baseline; no equivale al historial original completo de ese proyecto ni reconstruye por sí solo Auth, Storage, Vault, cron, extensiones o configuración de Edge Functions.
+- El repositorio separado `facturapp-api`, rama `recovery/migrations-from-schema-history`, contiene 26 migraciones históricas recuperadas del ledger del proyecto `vjotksbiyfeuwgntxsww`. Esas 26 versiones **no forman parte** del ledger actual de staging y no deben copiarse a esta secuencia.
+- Las migraciones correctivas `20261221142849_revoke_excess_client_table_privileges.sql` y `20261221142850_harden_public_default_privileges.sql` se conservan bajo `supabase/proposals/`: no aparecen como versiones aplicadas en el ledger de staging.
+- No ejecutar los archivos históricos como lote ni usar `migration repair` para ocultar diferencias.
+- Esta reconciliación es de archivos versionados. No ejecuta DDL, no altera el ledger remoto y no despliega funciones.
 
-El repositorio `leosuarez955-rgb/facturapp-api` contiene una recuperación complementaria:
+## Corrección nueva propuesta
 
-- `supabase/snapshots/20261217_public_schema.sql`: fotografía del esquema público observado el 17/12/2026; no reemplaza los 26 SQL históricos faltantes.
-- `supabase/migrations/20261218170637_chat_interactions_idempotency.sql` y `20261218211726_agenda_clientes.sql`: migraciones posteriores recuperadas y versionadas.
-- `.github/workflows/reconstructed-baseline.yml`: reconstruye ese snapshot en PostgreSQL descartable, aplica las dos migraciones y ejecuta aserciones de esquema, RLS y privilegios.
+Se agrega `20261229120000_validate_chat_interaction_payload_hash.sql` como migración **nueva**, sin reescribir las versiones ya aplicadas. Las RPC remotas `claim_chat_interaction` y `complete_chat_interaction` usaban comparaciones regex sin comprobar explícitamente `IS NULL`. En PostgreSQL, `NULL !~ regex` devuelve NULL y una condición IF NULL no entra en la rama de error. La corrección agrega el rechazo explícito y mantiene los permisos restringidos a `service_role`.
 
-Esto permite probar una **reconstrucción del baseline capturado**, pero todavía no acredita una reconstrucción desde cero a través de las 28 migraciones originales ni de todos los componentes administrados de Supabase. La propuesta de endurecimiento de privilegios permanece separada y no se aplica al proyecto compartido.
-## Historial registrado en Supabase
-
-| Versión | Nombre remoto |
-|---|---|
-| `20260810225450` | `schema_facturacion_arca` |
-| `20260810225648` | `unique_comprobante_constraint` |
-| `20260811102145` | `numeracion_comprobantes_lock` |
-| `20260811102543` | `activar_rls_todas_las_tablas` |
-| `20260811155142` | `agregar_last_interaction_id` |
-| `20260811213047` | `rollback_numero_comprobante_en_rechazo` |
-| `20260811220720` | `relajar_unicidad_comprobante_solo_emitidas` |
-| `20260811222414` | `soporte_notas_debito_credito` |
-| `20260812023322` | `completar_notas_debito_credito` |
-| `20260812103235` | `fix_unicidad_incluir_tipo_operacion` |
-| `20260825011710` | `add_meta_message_id_idempotencia` |
-| `20260825012658` | `vault_certificados_y_multitenant` |
-| `20260825024530` | `revocar_acceso_publico_funciones_vault` |
-| `20260825204316` | `habilitar_pg_cron_y_pg_net` |
-| `20260825204354` | `reintentos_diferidos_cron` |
-| `20260826102142` | `verificacion_diferida_pendientes` |
-| `20260826102408` | `fix_search_path_funciones_numeracion` |
-| `20260826205221` | `rate_limit_whatsapp_p5` |
-| `20260831105528` | `revocar_execute_publico_numeracion_comprobantes` |
-| `20260831105542` | `revocar_execute_anon_authenticated_numeracion_comprobantes` |
-| `20261001165918` | `indices_conversaciones_mensajes_y_hardening_liberar_simple` |
-| `20261002024743` | `indices_conversaciones_mensajes_y_hardening_liberar_simple` |
-| `20261021173029` | `add_emisor_auth_owner` |
-| `20261021173653` | `link_initial_emisor_owner` |
-| `20261021173800` | `add_owner_read_policies_facturapp` |
-| `20261025023819` | `add_guardar_turno_chat_atomico` |
-| `20261218170637` | `chat_interactions_idempotency` |
-| `20261218211726` | `agenda_clientes` |
-
-## Plan seguro de recuperación
-
-1. Recuperar los SQL originales de las 26 versiones faltantes desde el historial Git, respaldos o artefactos de CI confiables. No reconstruirlos por intuición a partir del esquema actual.
-2. Verificar que cada archivo corresponda exactamente a su versión, orden y efecto histórico; conservar incluso migraciones correctivas o rollbacks.
-3. Comparar el esquema, funciones, políticas, triggers, índices, grants y extensiones resultantes con el proyecto remoto.
-4. Recién después, probar una reconstrucción completa en un proyecto Supabase aislado y descartable.
-5. Mantener las migraciones correctivas `20261221142849` y `20261221142850` separadas y pendientes hasta completar la validación controlada.
-
-## Restricciones
-
-- **No ejecutar `supabase db reset` ni usar este directorio para crear una base vacía** mientras falten las 26 migraciones.
-- No marcar migraciones como aplicadas ni alterar el historial remoto para ocultar la diferencia.
-- No aplicar las dos migraciones correctivas en el proyecto compartido como parte de esta recuperación.
-- No desplegar Edge Functions ni modificar producción.
-- Este documento inventaría el estado; no reemplaza los SQL originales ni acredita que una reconstrucción ya haya sido probada.
+La prueba de integración aplica esta migración después de las migraciones históricas exactas y verifica que ambos RPC rechacen hashes nulos. La migración propuesta no se aplicó a Supabase.

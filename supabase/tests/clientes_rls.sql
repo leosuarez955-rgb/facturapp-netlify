@@ -39,9 +39,9 @@ alter default privileges for role supabase_admin in schema public grant all on t
 alter default privileges for role supabase_admin in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges for role supabase_admin in schema public grant execute on functions to anon, authenticated, service_role;
 
-\ir ../migrations/20261218211726_agenda_clientes.sql
-\ir ../migrations/20261221142849_revoke_excess_client_table_privileges.sql
-\ir ../migrations/20261221142850_harden_public_default_privileges.sql
+\ir ../migrations/20261221181911_agenda_clientes_20261218211726.sql
+\ir ../migrations/20261221181925_clientes_least_privilege_staging.sql
+\ir ../proposals/20261221142850_harden_public_default_privileges.sql
 \ir ../migrations/20261223184359_account_scoped_client_agenda.sql
 
 do $privcheck$
