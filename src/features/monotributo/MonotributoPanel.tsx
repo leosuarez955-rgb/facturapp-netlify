@@ -206,7 +206,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
               <small>Manual</small>
             </div>
             <form className="monotributo-income-form" onSubmit={guardarIngreso}>
-              <label>Fecha del ingreso computable<input type="date" value={fecha} onChange={(event) => setFecha(event.target.value)} required /></label>
+              <label>Fecha del ingreso computable<input type="date" value={fecha} max={fechaHoy()} onChange={(event) => setFecha(event.target.value)} required /></label>
               <label>Importe computable para el tope<input type="number" inputMode="decimal" min="0.01" step="0.01" value={importe} onChange={(event) => setImporte(event.target.value)} placeholder="Ej.: 150000" required /></label>
               <label className="monotributo-description">Descripción (opcional)<input type="text" maxLength={200} value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="Ej.: Servicio de diciembre" /></label>
               <button type="submit" className="primary-btn" disabled={savingIncome || !importe || Number(importe.replace(",", ".")) <= 0}>
