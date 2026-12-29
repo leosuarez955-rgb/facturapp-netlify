@@ -18,6 +18,13 @@ export type MonotributoEscala = {
   estado: "pendiente_revision" | "activa" | "inactiva";
 };
 
+function normalizarErrorMonotributo(error: { code?: string; message?: string }): Error {
+  if (error.code === "PGRST205" || error.code === "42P01") {
+    return new Error("La base de datos de este entorno todavía no tiene aplicada la migración de Mi Monotributo. Podés revisar la pantalla, pero el registro se habilitará cuando se prepare la base.");
+  }
+  return new Error(error.message || "No se pudo acceder a los datos de Mi Monotributo.");
+}
+
 export type MonotributoData = {
   categoria: string | null;
   ingresos: MonotributoIngreso[];
@@ -37,9 +44,9 @@ export async function cargarMonotributo(emisorId: string): Promise<MonotributoDa
       .order("vigencia_desde", { ascending: false }),
   ]);
 
-  if (configResult.error) throw configResult.error;
-  if (ingresosResult.error) throw ingresosResult.error;
-  if (escalasResult.error) throw escalasResult.error;
+  if (configResult.error) throw normalizarErrorMonotributo(configResult.error);
+  if (ingresosResult.error) throw normalizarErrorMonotributo(ingresosResult.error);
+  if (escalasResult.error) throw normalizarErrorMonotributo(escalasResult.error);
 
   return {
     categoria: configResult.data?.categoria ?? null,
