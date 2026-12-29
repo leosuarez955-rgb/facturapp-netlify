@@ -69,6 +69,9 @@ export async function registrarIngresoMonotributo(input: {
   importeComputable: number;
   descripcion: string;
 }): Promise<void> {
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  if (input.fecha > todayKey) throw new Error("La fecha del ingreso no puede ser futura.");
   const { error } = await supabase.from("monotributo_ingresos").insert({
     emisor_id: input.emisorId,
     owner_user_id: input.userId,
