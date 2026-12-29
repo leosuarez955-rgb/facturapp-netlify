@@ -29,7 +29,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("envía solo el prefijo SHA-1 y rechaza una contraseña encontrada", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:4\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:4\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -47,7 +47,7 @@ describe("verificación de contraseñas filtradas", () => {
   it("acepta una contraseña no encontrada o una entrada de padding con contador cero", async () => {
     const hash = await hashPassword(password);
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(`${hash.slice(5)}:0\r\n`, { status: 200 }),
+      new Response(`${hash.slice(5)}:0\\r\\n`, { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -74,7 +74,11 @@ describe("verificación de contraseñas filtradas", () => {
   });
 
   it("cancela la consulta si supera el tiempo máximo", async () => {
+    // La operación criptográfica se resuelve de inmediato para que el reloj falso
+    // mida exclusivamente el timeout de red, no el scheduling de WebCrypto.
+    vi.spyOn(crypto.subtle, "digest").mockResolvedValue(new Uint8Array(20).buffer);
     vi.useFakeTimers();
+
     let receivedSignal: AbortSignal | undefined;
     const fetchMock = vi.fn((_url: string, options: RequestInit) => {
       receivedSignal = options.signal as AbortSignal;
@@ -87,6 +91,7 @@ describe("verificación de contraseñas filtradas", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const pending = verificarPasswordNoFiltrada(password);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await vi.advanceTimersByTimeAsync(10_000);
 
     await expect(pending).rejects.toThrow(/tardando demasiado/);
