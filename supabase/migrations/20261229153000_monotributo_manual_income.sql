@@ -149,5 +149,3 @@ COMMENT ON TABLE public.monotributo_configuracion IS
   'Categoría de monotributo declarada para cada emisor. Debe revisarse al cambiar de categoría.';
 COMMENT ON TABLE public.monotributo_escalas IS
   'Topes oficiales de ingresos brutos por categoría y vigencia. Las futuras sincronizaciones deben ingresar primero en revisión.';
-
-COMMIT;
