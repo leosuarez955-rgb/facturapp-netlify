@@ -586,42 +586,16 @@ function App() {
         </div>
       </header>
 
-      <main className="workspace">
-        {!loadingEmisores && (emisores.length === 0 || showIssuerForm) && (
-          <section className="issuer-onboarding" aria-labelledby="issuer-onboarding-title">
-            <div className="heading-icon"><Building2 size={20} /></div>
-            <h2 id="issuer-onboarding-title">{emisores.length ? "Agregar otro emisor" : "Completá los datos de quien factura"}</h2>
-            <p>{emisores.length ? "Incorporá otra empresa o actividad a esta cuenta. Cada emisor tendrá sus propios comprobantes y conversaciones." : "Estos datos identifican al titular de la cuenta y quedarán vinculados a tu usuario."}</p>
-            <form onSubmit={submitIssuer} className="issuer-form">
-              <label>CUIT del titular
-                <input value={issuerForm.cuit} onChange={(e) => setIssuerForm((v) => ({ ...v, cuit: e.target.value }))} inputMode="numeric" autoComplete="off" placeholder="11 dígitos, con o sin guiones" maxLength={13} required />
-              </label>
-              <label>Nombre o razón social
-                <input value={issuerForm.razon_social} onChange={(e) => setIssuerForm((v) => ({ ...v, razon_social: e.target.value }))} maxLength={160} autoComplete="organization" required />
-              </label>
-              <label>Condición frente al IVA
-                <select value={issuerForm.condicion_iva} onChange={(e) => setIssuerForm((v) => ({ ...v, condicion_iva: e.target.value }))}>
-                  <option value="Monotributista">Monotributista</option>
-                  <option value="Responsable Inscripto">Responsable Inscripto</option>
-                  <option value="Exento">Exento</option>
-                </select>
-              </label>
-              <label>Punto de venta de ARCA
-                <input type="number" min="1" max="99999" step="1" value={issuerForm.punto_venta} onChange={(e) => setIssuerForm((v) => ({ ...v, punto_venta: e.target.value }))} required />
-              </label>
-              {issuerError && <div className="notice error" role="alert">{issuerError}</div>}
-              <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : emisores.length ? "Guardar emisor" : "Guardar datos fiscales"}</button>
-            </form>
-            {emisores.length > 0 && <button type="button" className="outline-btn" onClick={() => { setShowIssuerForm(false); setIssuerError(""); setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" }); }}>Cancelar</button>}
-            <small>Ingresá los datos tal como figuran en tu constancia. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
-          </section>
-        )}
-        <aside className="sidebar">
-          <div className="side-heading">
-            <Building2 size={17} />
-            <span>Datos de quien factura</span>
-          </div>
-
+      <details className="emisor-compacto">
+        <summary>
+          <Building2 size={16} />
+          <span>
+            {currentEmisor
+              ? `${currentEmisor.razon_social || "Emisor"} · ${currentEmisor.cuit || "sin CUIT"}${currentEmisor.condicion_iva ? ` · ${currentEmisor.condicion_iva}` : ""}`
+              : "Seleccionar emisor"}
+          </span>
+        </summary>
+        <div className="emisor-compacto-body">
           {loadingEmisores ? (
             <div className="skeleton">
               <span />
@@ -679,7 +653,40 @@ function App() {
               </div>
             </div>
           )}
+        </div>
+      </details>
 
+      <main className="workspace">
+        {!loadingEmisores && (emisores.length === 0 || showIssuerForm) && (
+          <section className="issuer-onboarding" aria-labelledby="issuer-onboarding-title">
+            <div className="heading-icon"><Building2 size={20} /></div>
+            <h2 id="issuer-onboarding-title">{emisores.length ? "Agregar otro emisor" : "Completá los datos de quien factura"}</h2>
+            <p>{emisores.length ? "Incorporá otra empresa o actividad a esta cuenta. Cada emisor tendrá sus propios comprobantes y conversaciones." : "Estos datos identifican al titular de la cuenta y quedarán vinculados a tu usuario."}</p>
+            <form onSubmit={submitIssuer} className="issuer-form">
+              <label>CUIT del titular
+                <input value={issuerForm.cuit} onChange={(e) => setIssuerForm((v) => ({ ...v, cuit: e.target.value }))} inputMode="numeric" autoComplete="off" placeholder="11 dígitos, con o sin guiones" maxLength={13} required />
+              </label>
+              <label>Nombre o razón social
+                <input value={issuerForm.razon_social} onChange={(e) => setIssuerForm((v) => ({ ...v, razon_social: e.target.value }))} maxLength={160} autoComplete="organization" required />
+              </label>
+              <label>Condición frente al IVA
+                <select value={issuerForm.condicion_iva} onChange={(e) => setIssuerForm((v) => ({ ...v, condicion_iva: e.target.value }))}>
+                  <option value="Monotributista">Monotributista</option>
+                  <option value="Responsable Inscripto">Responsable Inscripto</option>
+                  <option value="Exento">Exento</option>
+                </select>
+              </label>
+              <label>Punto de venta de ARCA
+                <input type="number" min="1" max="99999" step="1" value={issuerForm.punto_venta} onChange={(e) => setIssuerForm((v) => ({ ...v, punto_venta: e.target.value }))} required />
+              </label>
+              {issuerError && <div className="notice error" role="alert">{issuerError}</div>}
+              <button type="submit" className="primary-btn" disabled={savingIssuer}>{savingIssuer ? "Guardando datos…" : emisores.length ? "Guardar emisor" : "Guardar datos fiscales"}</button>
+            </form>
+            {emisores.length > 0 && <button type="button" className="outline-btn" onClick={() => { setShowIssuerForm(false); setIssuerError(""); setIssuerForm({ cuit: "", razon_social: "", condicion_iva: "Monotributista", punto_venta: "1" }); }}>Cancelar</button>}
+            <small>Ingresá los datos tal como figuran en tu constancia. Facturapp no consulta padrones ni verifica titularidad ante ARCA. Esta acción no emite comprobantes ni solicita CAE.</small>
+          </section>
+        )}
+        <aside className="sidebar">
           <div className="side-nav" aria-label="Secciones de Facturapp">
             <button
               type="button"
@@ -712,12 +719,6 @@ function App() {
               <Users size={15} /> Clientes
             </button>
           </div>
-
-          <div className="side-tip">
-            <ShieldCheck size={16} />
-            <p>En esta versión podés preparar y revisar borradores. No se emiten comprobantes ni se solicita el CAE.</p>
-          </div>
-
         </aside>
 
         <section className={`chat-panel ${activeView !== "asistente" ? "panel-hidden" : ""}`} style={!emisorId ? { display: "none" } : undefined}>
@@ -729,12 +730,9 @@ function App() {
               <h2>Asistente de facturación</h2>
               <p>Contanos qué necesitás facturar y te ayudamos a preparar el borrador.</p>
             </div>
-            <span className="status-pill">
-              <span className="dot" /> Modo borrador
-            </span>
             <button
               type="button"
-              className="outline-btn new-operation-btn"
+              className="primary-btn new-operation-btn"
               onClick={() => {
                 if (pendingRetry) {
                   setScreenError("Hay un envío anterior cuyo resultado no se confirmó. Reintentá ese mismo envío antes de iniciar otra operación.");
