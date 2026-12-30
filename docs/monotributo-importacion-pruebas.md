@@ -260,3 +260,21 @@ Archivos modificados:
 - `src/features/monotributo/monotributoCalculations.test.ts`
 
 La prueba nueva fue agregada, pero todavía no se ejecutaron `npm test` ni `npm run build`. No se tocó persistencia, backend, SQL ni Supabase remoto.
+
+
+### Normalización pura de filas (30/12/2026)
+
+Se agregó una primera capa independiente del lector XLSX en `misComprobantesNormalization.ts`. Recibe una fila ya extraída y normaliza:
+
+- Identidad: CUIT emisor + punto de venta + código numérico ARCA + número.
+- Fecha `dd/mm/aaaa`, validando calendario y rechazando fechas futuras.
+- Tipos admitidos inicialmente: 11 (Factura C), 12 (Nota de Débito C), 13 (Nota de Crédito C).
+- Solo pesos (`$`) y comprobante de un único número.
+- Facturas y ND con importe de origen positivo; NC con importe computable negativo, tanto si el XLSX entrega magnitud positiva como negativa.
+- Las filas incompletas o dudosas quedan `pendiente_revision`, sin importe computable.
+
+Se conserva el importe original y se calcula por separado el importe firmado. La identidad se construye solo cuando sus componentes están completos y son válidos.
+
+Se agregaron pruebas para Factura/ND/NC, NC con ambos signos de origen, rangos, moneda extranjera, importe negativo en factura, fechas imposibles/futuras e identidad fiscal.
+
+**Límites deliberados:** no se implementó aún lectura XLSX, reconocimiento de encabezados, deduplicación entre archivos, conciliación con comprobantes internos, validación de NC contra factura original ni persistencia. El lector real debe esperar una muestra XLSX auténtica y autorizada; el normalizador no demuestra que el formato de exportación sea exactamente el supuesto. Las pruebas nuevas aún no fueron ejecutadas.
