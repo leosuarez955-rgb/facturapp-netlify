@@ -62,6 +62,22 @@ describe("calcularResumenMonotributo", () => {
     expect(resumen.alerta).toBe("limite");
   });
 
+  it("suma importes en centavos sin errores de precisión decimal", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("1", "2026-12-10", 0.1),
+      ingreso("2", "2026-12-11", 0.2),
+    ], "A", [{
+      ...escala[0],
+      tope_ingresos: 0.3,
+    }], ahora);
+
+    expect(resumen.acumulado12Meses).toBe(0.3);
+    expect(resumen.acumuladoAnual).toBe(0.3);
+    expect(resumen.restante).toBe(0);
+    expect(resumen.porcentaje).toBe(100);
+    expect(resumen.meses.reduce((sum, mes) => sum + mes.total, 0)).toBe(0.3);
+  });
+
   it("no calcula un tope si no hay categoría o escala vigente", () => {
     const sinCategoria = calcularResumenMonotributo([], null, escala, ahora);
     const sinVigencia = calcularResumenMonotributo([], "A", [{
