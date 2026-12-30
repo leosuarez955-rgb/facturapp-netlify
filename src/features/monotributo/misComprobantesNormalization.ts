@@ -60,6 +60,9 @@ export function normalizarFilaMisComprobantes(
   if (fila.numeroDesde !== fila.numeroHasta) observaciones.push("El comprobante contiene un rango de números y requiere revisión.");
   if (fila.moneda !== "$") observaciones.push("La moneda no es pesos argentinos.");
   if (!Number.isFinite(fila.importeTotal) || fila.importeTotal === 0) observaciones.push("El importe total es inválido o igual a cero.");
+  else if (Math.abs(fila.importeTotal * 100 - Math.round(fila.importeTotal * 100)) > 1e-7) {
+    observaciones.push("El importe tiene más de dos decimales y requiere revisión.");
+  }
   if ((tipo === 11 || tipo === 12) && fila.importeTotal < 0) {
     observaciones.push("Factura o nota de débito con importe de origen negativo; requiere revisión.");
   }
