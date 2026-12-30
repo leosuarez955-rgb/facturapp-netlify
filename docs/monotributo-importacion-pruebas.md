@@ -160,3 +160,49 @@ La identidad fiscal debe ser única por emisor/CUIT + PV + tipo numérico + núm
 Se enumeraron todas las migraciones SQL versionadas presentes en la rama. Ninguna crea `emisores` ni `facturas_emitidas`; el repositorio contiene migraciones de idempotencia, agenda y Mi Monotributo, pero no el esquema inicial de facturación. La búsqueda de código tampoco recuperó una definición SQL de esas tablas. Por eso los nombres de columnas usados por las funciones son evidencia del contrato de aplicación, pero no sustituyen el DDL: siguen sin verificarse tipos, defaults, constraints, índices únicos, triggers, grants y policies reales.
 
 **Decisión mantenida:** no generar todavía una migración de persistencia importada ni una FK hacia `facturas_emitidas`. El diseño y los hallazgos quedan documentados; el siguiente insumo necesario es el esquema SQL original o un volcado autorizado de estructura (sin datos), no credenciales ni acceso a producción.
+
+### Recuperación del esquema y migraciones históricas (30/12/2026)
+
+Se encontró evidencia adicional en el repositorio privado `leosuarez955-rgb/facturapp-api`, en ramas de recuperación. Esto corrige el diagnóstico anterior: sí existe un snapshot SQL y también se recuperaron los cuerpos de las migraciones históricas.
+
+Fuentes revisadas:
+
+- Snapshot `supabase/snapshots/20261217_public_schema.sql`, rama `recovery/supabase-baseline-rebuild`: fotografía del esquema público observada el 17/12/2026, sin filas de negocio ni credenciales.
+- Migración inicial `20260810225450_schema_facturacion_arca.sql`, carpeta `supabase/recovered_history`, rama `recovery/migrations-from-schema-history`.
+- Registro y manifest de integridad de 28 migraciones: `supabase/recovered_history/README.md` y `manifest.md`. El README indica que los 26 cuerpos históricos fueron recuperados desde `supabase_migrations.schema_migrations.statements[1]`; las 2 migraciones posteriores están versionadas en `supabase/migrations`. El manifest documenta longitud y MD5 de cada cuerpo. Estos archivos son evidencia histórica recuperada, no una secuencia para ejecutar automáticamente.
+
+#### DDL recuperado relevante
+
+La migración inicial define:
+
+- `emisores`: `id uuid PK`, `cuit varchar(11) NOT NULL UNIQUE`, `razon_social text NOT NULL`, `punto_venta integer NOT NULL`, `condicion_iva text NOT NULL`, `certificado_ref text`, `activo boolean DEFAULT true`, `created_at timestamptz DEFAULT now()`.
+- `facturas_emitidas`: `id uuid PK`, `emisor_id uuid NOT NULL REFERENCES emisores(id)`, `conversacion_id uuid`, `tipo_comprobante char(1) NOT NULL`, `punto_venta integer NOT NULL`, `numero_comprobante integer`, CAE/vencimiento, datos del receptor, concepto, importes `numeric(12,2)`, `estado text DEFAULT 'pendiente'`, `fecha_emision date`, `created_at timestamptz DEFAULT now()`.
+
+El snapshot del 17/12 agrega o refleja evolución posterior:
+
+- `emisores.owner_user_id uuid` nullable, FK a `auth.users(id)` con `ON DELETE RESTRICT`; `phone_number_id text` con unicidad; `telefono_alertas text`.
+- `facturas_emitidas.tipo_operacion text NOT NULL DEFAULT 'factura'`, con CHECK limitado a `factura`, `nota_debito`, `nota_credito`; columnas de comprobante asociado e intentos/fecha de verificación.
+- Índice único parcial `emisores_owner_user_id_uidx` sobre `owner_user_id` cuando no es NULL. En ese snapshot, por tanto, la base impedía más de un emisor por usuario.
+- Índice único parcial `uq_comprobante_emitida` por `emisor_id, punto_venta, tipo_operacion, tipo_comprobante, numero_comprobante` para estados `emitida` y `pendiente_verificacion`.
+- RLS habilitado en tablas principales y políticas de lectura por propietario para emisores, facturas, conversaciones y mensajes.
+
+#### Cambio posterior que afecta al modelo multiemisor
+
+En la rama `feat/account-scoped-client-agenda` del backend se encontró la migración `20261223150000_allow_multiple_issuers_per_account.sql`. Esta elimina `emisores_owner_user_id_uidx` y lo reemplaza por un índice no único. Esto resuelve la contradicción entre el snapshot del 17/12 (un emisor por cuenta) y el requisito posterior de varios emisores por cuenta.
+
+Importante: encontrar la migración en una rama no demuestra que haya sido aplicada en el proyecto Supabase compartido. No se consultó ni modificó la base remota. Antes de asumir que el modelo multiemisor está vigente, hay que confirmar el estado de esa migración en el ledger autorizado o mediante un esquema exportado.
+
+#### Impacto para la importación de Mis Comprobantes
+
+1. La relación correcta de propiedad es comprobante → `emisor_id` → `emisores.owner_user_id`; no debe guardarse la importación solo por usuario.
+2. La identidad fiscal debe incluir CUIT emisor, PV, código numérico ARCA y número. La unicidad interna de FacturApp incluye además `tipo_operacion`, por lo que la conciliación debe mapear cuidadosamente el código ARCA con la operación.
+3. `facturas_emitidas` admite estados `pendiente` y `pendiente_verificacion`, además de `emitida`. Solo los comprobantes efectivamente confirmados deben entrar al cálculo; el snapshot no prueba que toda fila sea un comprobante autorizado.
+4. El índice parcial de comprobantes emitidos permite identificar la unicidad interna por emisor y operación, pero no reemplaza una identidad fiscal completa con CUIT y código numérico ARCA.
+5. No se debe agregar una FK desde la tabla importada hacia `facturas_emitidas` sin resolver primero la diferencia entre identidad fiscal externa y filas internas, incluyendo el caso de autorización ARCA sin inserción exitosa en FacturApp.
+
+#### Estado del bloqueo
+
+El DDL de base de `emisores` y `facturas_emitidas` ya no es desconocido: hay migración inicial y snapshot verificable. Lo que sigue sin estar demostrado es el estado exacto del esquema compartido después del 17/12, en particular si se aplicó la migración que permite varios emisores por cuenta y cualquier cambio posterior de índices, constraints, triggers, grants o policies.
+
+La decisión sigue siendo no crear ni aplicar migraciones de importación todavía. El próximo paso técnico es comparar la rama backend que contiene las migraciones posteriores con el historial confirmado del entorno de staging, sin consultar ni alterar producción y sin ejecutar SQL histórico.
+
