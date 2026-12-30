@@ -10,6 +10,7 @@ export type MonotributoResumen = {
   meses: { clave: string; etiqueta: string; total: number }[];
 };
 
+// Keep arithmetic in integer cents; database amounts are stored with two decimals.
 function aCentavos(value: number | string): number {
   const importe = Number(value);
   return Number.isFinite(importe) ? Math.round((importe + Number.EPSILON) * 100) : 0;
