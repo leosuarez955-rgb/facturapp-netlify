@@ -50,6 +50,19 @@ describe("calcularResumenMonotributo", () => {
     expect(resumen.acumuladoAnual).toBe(300);
   });
 
+  it("usa 12 meses calendario completos y alinea el acumulado con el detalle mensual", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("1", "2026-01-01", 100),
+      ingreso("2", "2025-12-31", 900),
+    ], "A", escala, ahora);
+
+    expect(resumen.acumulado12Meses).toBe(100);
+    expect(resumen.meses).toHaveLength(12);
+    expect(resumen.meses.reduce((sum, mes) => sum + mes.total, 0)).toBe(100);
+    expect(resumen.meses[0].clave).toBe("2026-01");
+    expect(resumen.meses[11].clave).toBe("2026-12");
+  });
+
   it("usa el tope de la categoría guardada y alerta al llegar al 100 %", () => {
     const resumen = calcularResumenMonotributo([
       ingreso("1", "2026-12-10", 1000),
