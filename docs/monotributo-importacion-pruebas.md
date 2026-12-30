@@ -206,3 +206,42 @@ El DDL de base de `emisores` y `facturas_emitidas` ya no es desconocido: hay mig
 
 La decisión sigue siendo no crear ni aplicar migraciones de importación todavía. El próximo paso técnico es comparar la rama backend que contiene las migraciones posteriores con el historial confirmado del entorno de staging, sin consultar ni alterar producción y sin ejecutar SQL histórico.
 
+
+
+### Comparación ampliada de ramas y registro de migraciones (30/12/2026)
+
+Se revisó el árbol completo de la rama backend `feat/account-scoped-client-agenda` (commit `d0ad1e933ef880a388313f462b6da7a1e8d5847d`) y se contrastó con `fix/multiple-issuers-per-account` y `audit/production-schema-compatibility`.
+
+#### Secuencia de agenda y propiedad
+
+1. `20261218211726_agenda_clientes.sql` crea `public.clientes` con `emisor_id NOT NULL`, FK a `emisores`, unicidad parcial por `(emisor_id, cuit)`, políticas RLS que verifican propiedad a través de `emisores.owner_user_id`, y permisos CRUD para `authenticated`.
+2. `20261223150000_allow_multiple_issuers_per_account.sql` elimina el índice único parcial por `emisores.owner_user_id` y lo reemplaza por un índice no único. El CUIT del emisor sigue siendo globalmente único en el snapshot del 17/12.
+3. `20261223184359_account_scoped_client_agenda.sql` agrega `clientes.owner_user_id`, hace backfill desde `emisores.owner_user_id`, aborta ante clientes huérfanos o CUIT duplicados por cuenta, comprueba referencias textuales en rutinas públicas, elimina `clientes.emisor_id`, crea unicidad parcial por `(owner_user_id, cuit)` y sustituye las policies por RLS directamente por usuario. También revoca los privilegios de tabla y vuelve a conceder CRUD a `authenticated`.
+
+La tercera migración es un cambio de modelo, no una simple ampliación: cualquier código o consulta que todavía filtre clientes por `emisor_id` queda incompatible después de aplicarla. La agenda pasa a ser común a los emisores de una cuenta y aislada entre cuentas, tal como requiere el producto.
+
+#### Cambios posteriores visibles en la rama backend
+
+- `20261227201136_harden_security_definer_search_paths.sql` ajusta ocho funciones `SECURITY DEFINER` para usar `search_path = pg_catalog, pg_temp`. Es una migración posterior presente en la rama del 28/12.
+- El snapshot público disponible sigue siendo el del 17/12. No se encontró en estas ramas un snapshot posterior que permita afirmar que el esquema vivo ya contiene los cambios del 23/12 o del 27/12.
+- La rama `audit/production-schema-compatibility` contiene auditoría y propuestas de hardening, pero no un snapshot posterior que resuelva esta incertidumbre.
+
+#### Qué prueba y qué no prueba el registro remoto recuperado
+
+El documento `docs/migrations-registry-2026-12-21.md` indica que, en la consulta de solo lectura del 21/12, el ledger remoto tenía 28 versiones hasta `20261218211726`. También identifica como no registradas en esa fecha varias propuestas del 21 al 23/12.
+
+Ese registro es anterior a las migraciones `20261223150000`, `20261223184359` y `20261227201136`. Por tanto:
+- prueba el estado del ledger consultado el 21/12, no el estado actual al 30/12;
+- no permite concluir si las migraciones del 23/12 o 27/12 se aplicaron posteriormente;
+- la presencia de esos archivos en una rama Git tampoco demuestra su aplicación en Supabase;
+- no se obtuvo una consulta nueva al ledger ni al catálogo remoto en esta revisión.
+
+#### Consecuencias para la futura importación
+
+- La futura persistencia debe usar `emisor_id` como partición fiscal y derivar el propietario desde `emisores.owner_user_id`; no debe asumir que agenda y comprobantes tienen el mismo nivel de agrupación.
+- No debe depender de `clientes.emisor_id`: en el modelo objetivo, la agenda es de cuenta.
+- Antes de escribir SQL para importaciones, habrá que confirmar si staging tiene las migraciones 23/12 y 27/12, en particular la eliminación de `clientes.emisor_id` y el índice no único de emisores.
+- La migración de importación debe ser aditiva y compatible con el esquema confirmado; no debe reescribir migraciones históricas ni tocar las tablas de emisión.
+- No se encontró todavía ninguna tabla o migración de persistencia de comprobantes importados en las ramas revisadas.
+
+**Conclusión operativa:** se cerró la comparación estática de las ramas disponibles, pero no el estado vivo de staging. No crear migración de importación ni asumir que la agenda ya está migrada. Para cerrar ese punto hace falta una lectura autorizada y de solo lectura del ledger/catálogo de staging, o un export de esquema reciente sin datos. No se accedió a Supabase remoto ni se ejecutó SQL.
