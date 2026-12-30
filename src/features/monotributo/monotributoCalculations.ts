@@ -31,8 +31,8 @@ export function calcularResumenMonotributo(
   ahora = new Date(),
 ): MonotributoResumen {
   const hoy = fechaLocal(ahora);
-  // The panel shows 12 complete calendar-month buckets (current month + 11 prior).
-  // Keep the accumulation window aligned with those same buckets.
+  // The panel shows the current month-to-date plus the 11 preceding calendar months.
+  // Keep the accumulation window aligned with those same 12 calendar-month buckets.
   const inicio12 = new Date(ahora.getFullYear(), ahora.getMonth() - 11, 1);
   const desde12 = fechaLocal(inicio12);
   const inicioAnio = `${ahora.getFullYear()}-01-01`;
