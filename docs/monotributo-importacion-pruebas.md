@@ -281,3 +281,20 @@ Se agregaron pruebas para Factura/ND/NC, NC con ambos signos de origen, rangos, 
 
 
 También se añadió una validación de precisión: importes con más de dos decimales quedan pendientes de revisión, sin redondeo silencioso. Se cubrió con una prueba unitaria adicional.
+
+
+### Deduplicación y conciliación en memoria (30/12/2026)
+
+Se agregó una capa pura, sin red ni persistencia, en `misComprobantesReconciliation.ts`:
+
+- `nuevo`: identidad fiscal válida sin coincidencia interna ni repetición previa.
+- `duplicado_en_archivo`: misma identidad y mismos datos relevantes ya vistos en el archivo; no sumar otra vez.
+- `coincide_facturapp`: misma identidad, fecha, tipo e importe que un registro interno `emitida`; no duplicar el ingreso.
+- `pendiente_facturapp`: coincide con un registro interno `pendiente_verificacion`; no se presume autorización fiscal confirmada.
+- `conflicto`: identidad repetida con datos distintos, múltiples registros internos con la misma identidad, diferencia con FacturApp o fila que ya requiere revisión.
+
+La comparación de contenido usa fecha, código numérico ARCA e importe computable firmado. No se compara el receptor porque puede venir vacío en el XLSX y no forma parte de la identidad fiscal definida. El CUIT/PV/tipo/número se compara mediante la clave fiscal normalizada.
+
+La función no modifica los movimientos ni determina por sí sola el acumulado: entrega una clasificación para que una futura capa de integración decida qué movimientos válidos alimentar al motor. Un registro interno pendiente no se trata como comprobante confirmado. No se implementó todavía consulta a FacturApp, asociación de notas de crédito ni persistencia.
+
+Se agregaron pruebas para repetición idéntica, conflicto dentro del archivo, coincidencia interna emitida, registro pendiente, diferencias de importe y filas inválidas. **Las pruebas siguen sin ejecutarse** para evitar consumo de Actions; el cambio tiene revisión estática únicamente.
