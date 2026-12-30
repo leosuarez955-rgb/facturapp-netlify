@@ -64,6 +64,18 @@ BEGIN
     INSERT INTO public.monotributo_ingresos
       (emisor_id, owner_user_id, fecha, importe_computable)
     VALUES
+      ('11111111-1111-4111-8111-111111111111',
+       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+       (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1, 1000);
+    RAISE EXCEPTION 'Future-dated income unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22007' THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.monotributo_ingresos
+      (emisor_id, owner_user_id, fecha, importe_computable)
+    VALUES
       ('22222222-2222-4222-8222-222222222222',
        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
        CURRENT_DATE, 999);
