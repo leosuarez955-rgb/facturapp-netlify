@@ -1,5 +1,12 @@
 import type { MonotributoEscala, MonotributoIngreso } from "./monotributoApi";
 
+export type MonotributoMovimientoCalculo = Pick<
+  MonotributoIngreso,
+  "fecha" | "importe_computable"
+> & {
+  estado?: "valido" | "pendiente_revision" | "conflicto";
+};
+
 export type MonotributoResumen = {
   tope: number | null;
   acumulado12Meses: number;
@@ -18,7 +25,7 @@ function fechaLocal(fecha: Date): string {
 }
 
 export function calcularResumenMonotributo(
-  ingresos: MonotributoIngreso[],
+  ingresos: MonotributoMovimientoCalculo[],
   categoria: string | null,
   escalas: MonotributoEscala[],
   ahora = new Date(),
@@ -32,9 +39,10 @@ export function calcularResumenMonotributo(
   const valores = ingresos.map((ingreso) => ({
     fecha: ingreso.fecha,
     importe: Number(ingreso.importe_computable),
+    estado: ingreso.estado ?? "valido",
   })).filter((ingreso) =>
-    Number.isFinite(ingreso.importe) && ingreso.importe > 0 &&
-    ingreso.fecha <= hoy
+    Number.isFinite(ingreso.importe) && ingreso.importe !== 0 &&
+    ingreso.fecha <= hoy && ingreso.estado === "valido"
   );
 
   const acumulado12Meses = valores
@@ -71,7 +79,7 @@ export function calcularResumenMonotributo(
     acumulado12Meses,
     acumuladoAnual,
     restante,
-    porcentaje: porcentaje === null ? null : Math.min(100, porcentaje),
+    porcentaje: porcentaje === null ? null : Math.max(0, Math.min(100, porcentaje)),
     alerta: porcentaje !== null && porcentaje >= 100
       ? "limite"
       : porcentaje !== null && porcentaje >= 80
