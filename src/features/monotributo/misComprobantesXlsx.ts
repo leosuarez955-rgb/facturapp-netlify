@@ -197,7 +197,7 @@ export async function leerMisComprobantesXlsx(
 
   const fechas = movimientos
     .map((movimiento) => movimiento.fecha)
-    .filter((fecha): fecha is string => fecha !== "")
+    .filter((fecha): fecha is string => typeof fecha === "string")
     .sort();
 
   return {
