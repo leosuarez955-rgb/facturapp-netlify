@@ -58,6 +58,13 @@ describe("normalizarFilaMisComprobantes", () => {
     expect(importeNegativo.estado).toBe("pendiente_revision");
   });
 
+  it("deja para revisión importes con más de dos decimales", () => {
+    const result = normalizarFilaMisComprobantes({ ...base, importeTotal: 100.123 }, hoy);
+    expect(result.estado).toBe("pendiente_revision");
+    expect(result.importeComputable).toBeNull();
+    expect(result.observaciones).toContain("El importe tiene más de dos decimales y requiere revisión.");
+  });
+
   it("rechaza fechas imposibles, futuras e identidades incompletas", () => {
     const fechaImposible = normalizarFilaMisComprobantes({ ...base, fecha: "31/02/2026" }, hoy);
     const fechaFutura = normalizarFilaMisComprobantes({ ...base, fecha: "31/12/2026" }, hoy);
