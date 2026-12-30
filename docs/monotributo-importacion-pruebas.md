@@ -361,3 +361,32 @@ Se inspeccionó una muestra XLSX real aportada para esta tarea. El archivo no se
 **Cobertura:** tres comprobantes de noviembre de 2026 no demuestran cobertura de los últimos 12 meses. El importador deberá informar fechas mínima y máxima y advertir cuando el archivo no cubra el período requerido.
 
 **Dependencias:** la inspección de `package.json` en esta rama no encontró una biblioteca XLSX declarada. Tampoco se encontró `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock` en la raíz. No se agregó ninguna dependencia ni se ejecutaron instalaciones. Antes de implementar el lector hay que revisar el gestor de paquetes y el tamaño/licencia/mantenimiento de la opción elegida.
+
+
+### Lector XLSX local incorporado en rama de pruebas (30/12/2026)
+
+Se añadió `misComprobantesXlsx.ts`, separado de la normalización y conciliación. Lee el XLSX en el navegador, sin enviar el archivo a un servicio externo ni persistir datos.
+
+Implementación:
+- Dependencia `fflate@0.8.4`, fijada a versión exacta para abrir el contenedor ZIP del XLSX. Es una biblioteca de compresión/decompresión JavaScript, MIT y sin dependencias de ejecución declaradas.
+- Localiza la primera hoja mediante `workbook.xml` y sus relaciones, en vez de asumir siempre `sheet1.xml`.
+- Lee cadenas inline y la tabla opcional de cadenas compartidas.
+- Encuentra las siete columnas obligatorias por nombre.
+- Extrae el CUIT del título y lo compara con el emisor seleccionado antes de devolver movimientos.
+- Convierte los códigos de tipo desde etiquetas como `11 - Factura C` y delega la validación fiscal de cada fila al normalizador existente.
+- Devuelve cantidad de filas y fechas mínima/máxima para que la interfaz pueda advertir cobertura parcial.
+- Rechaza archivos mayores a 15 MB, libros inválidos, encabezados ausentes y CUIT distinto.
+
+Pruebas añadidas en `misComprobantesXlsx.test.ts`:
+- Libro XLSX sintético con 28 encabezados, dos Facturas C y celdas inline/números.
+- Lectura de fechas e importes y cálculo de cobertura.
+- Rechazo por CUIT distinto.
+- Rechazo de contenido que no sea XLSX.
+
+**Limitaciones no resueltas:**
+- La prueba usa un XLSX sintético construido con el mismo esquema, no incorpora el archivo fiscal real al repositorio.
+- La muestra real inspeccionada sigue cubriendo solo Facturas C; ND/NC, moneda extranjera y rangos requieren otras muestras.
+- No se implementó todavía pantalla de carga, persistencia, importación idempotente entre sesiones ni conciliación conectada a datos internos.
+- No se ejecutaron `npm test` ni `npm run build`; el cambio permanece sin validación de ejecución. No se abrió PR ni se disparó CI.
+
+No se modificó Supabase, no se creó SQL, no se desplegó nada y la emisión ARCA continúa fuera de alcance.
