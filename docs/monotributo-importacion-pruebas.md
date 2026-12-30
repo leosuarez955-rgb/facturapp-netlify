@@ -146,3 +146,17 @@ La identidad fiscal debe ser única por emisor/CUIT + PV + tipo numérico + núm
 - Las notas de crédito deben conservar el importe de origen y su signo normalizado por separado. Antes de computarlas, validar comprobante original y que el acumulado de NC no supere el importe computable de la factura asociada.
 
 **Bloqueo técnico pendiente:** recuperar el DDL efectivo de emisores y facturas_emitidas desde una fuente autorizada o una migración histórica completa. Hasta entonces no se define una migración SQL ni se modifica backend. Esta decisión evita introducir claves únicas o relaciones incompatibles con el esquema real.
+
+
+### Hallazgos adicionales del backend (revisión de código)
+
+- La acción `listar_facturas` verifica que `emisores.id` pertenezca al `auth.user.id` y luego filtra `facturas_emitidas` por `emisor_id`. El listado incluye estado, fecha, PV, número, letra y tipo de operación.
+- La función `emitir-factura` inserta una fila en `facturas_emitidas` después de recibir confirmación positiva de ARCA; en ese camino guarda `estado = emitida`, CAE, fecha, importes y datos del comprobante asociado. Si falla el insert posterior a la autorización, la respuesta todavía puede devolver el comprobante autorizado sin una fila guardada; esto exige que la conciliación no dependa exclusivamente de la existencia de una fila interna.
+- El verificador diferido consulta filas `pendiente_verificacion` y las actualiza a `emitida` cuando ARCA confirma el comprobante. Por lo tanto, para la conciliación hay que considerar tanto filas emitidas como la recuperación de estados pendientes; no asumir que todo registro en tabla representa un comprobante confirmado.
+- El backend traduce tipo de operación + letra a códigos ARCA: Factura C 11, Nota de Débito C 12 y Nota de Crédito C 13. Para A/B usa otros códigos. La identidad fiscal debe usar el código numérico ARCA normalizado, no solo la letra.
+
+### Resultado de la búsqueda de DDL
+
+Se enumeraron todas las migraciones SQL versionadas presentes en la rama. Ninguna crea `emisores` ni `facturas_emitidas`; el repositorio contiene migraciones de idempotencia, agenda y Mi Monotributo, pero no el esquema inicial de facturación. La búsqueda de código tampoco recuperó una definición SQL de esas tablas. Por eso los nombres de columnas usados por las funciones son evidencia del contrato de aplicación, pero no sustituyen el DDL: siguen sin verificarse tipos, defaults, constraints, índices únicos, triggers, grants y policies reales.
+
+**Decisión mantenida:** no generar todavía una migración de persistencia importada ni una FK hacia `facturas_emitidas`. El diseño y los hallazgos quedan documentados; el siguiente insumo necesario es el esquema SQL original o un volcado autorizado de estructura (sin datos), no credenciales ni acceso a producción.
