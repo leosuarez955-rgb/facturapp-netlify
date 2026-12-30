@@ -30,6 +30,14 @@ describe("conciliarComprobantesImportados", () => {
     expect(result.map((item) => item.resultado)).toEqual(["nuevo", "conflicto"]);
   });
 
+  it("marca todas las filas de una identidad inconsistente, incluida la primera", () => {
+    const result = conciliarComprobantesImportados([
+      normalizar(),
+      normalizar({ importeTotal: 110000 }),
+    ]);
+    expect(result.map((item) => item.resultado)).toEqual(["conflicto", "conflicto"]);
+  });
+
   it("reconoce una coincidencia interna emitida sin duplicar", () => {
     const movimiento = normalizar();
     const result = conciliarComprobantesImportados([movimiento], [{
