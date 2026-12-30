@@ -97,3 +97,19 @@ Conclusión: no es correcto conectar directamente el CSV al motor actual. Antes 
 6. Incorporar cobertura temporal y estado de revisión; los registros pendientes/conflictivos no entran al acumulado.
 
 No se modificó el motor, la migración ni el backend en esta etapa.
+
+
+## Primera adaptación del motor (rama de pruebas)
+
+Se agregó en `monotributoCalculations.ts` el tipo `MonotributoMovimientoCalculo` para que el cálculo acepte importes firmados y estados de validación sin cambiar el contrato actual de `MonotributoIngreso`.
+
+Comportamiento incorporado:
+- Los movimientos válidos positivos suman.
+- Los movimientos válidos negativos restan (caso de nota de crédito).
+- Los movimientos `pendiente_revision` y `conflicto` quedan fuera del cálculo.
+- Los ingresos manuales existentes, que no tienen campo `estado`, conservan el tratamiento válido y positivo.
+- El porcentaje mostrado se limita al intervalo 0–100.
+
+Se agregaron pruebas unitarias para neto de factura + nota de débito - nota de crédito, exclusión de pendientes/conflictos y compatibilidad con ingresos manuales.
+
+**Limitación actual:** esto prepara el motor, pero todavía no conecta una fuente de datos importados ni cambia la persistencia. Las pruebas fueron agregadas al repositorio, pero no se ejecutaron en un entorno de build en esta sesión; deben correr `npm test` y `npm run build` antes de considerar validado el cambio.
