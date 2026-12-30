@@ -251,7 +251,7 @@ Ese registro es anterior a las migraciones `20261223150000`, `20261223184359` y 
 
 En la revisión del panel se detectó que el acumulado móvil empezaba en el mismo día del año anterior, mientras que el detalle mostraba únicamente 12 meses calendario. En los días finales del mes, esto podía dejar movimientos de un mes parcial dentro del acumulado pero fuera del desglose mensual.
 
-Se alineó el criterio informativo a **12 meses calendario completos: mes actual y los 11 anteriores**. El período del acumulado y las 12 filas del detalle ahora comparten exactamente las mismas fechas límite por mes. Se agregó una prueba para verificar que un ingreso del último día del año anterior quede fuera del período cuando el panel ya muestra enero-diciembre del año actual.
+Se alineó el criterio informativo a **12 meses calendario: mes actual hasta hoy y los 11 meses anteriores completos**. El período del acumulado y las 12 filas del detalle ahora comparten exactamente las mismas fechas límite por mes. Se agregó una prueba para verificar que un ingreso del último día del año anterior quede fuera del período cuando el panel ya muestra enero-diciembre del año actual.
 
 Este criterio del panel no reemplaza el cálculo legal de recategorización: el corte semestral de ARCA debe mantenerse como una regla diferenciada y evaluarse en su fecha correspondiente.
 
