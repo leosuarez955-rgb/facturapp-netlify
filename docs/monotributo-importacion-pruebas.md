@@ -298,3 +298,34 @@ La comparación de contenido usa fecha, código numérico ARCA e importe computa
 La función no modifica los movimientos ni determina por sí sola el acumulado: entrega una clasificación para que una futura capa de integración decida qué movimientos válidos alimentar al motor. Un registro interno pendiente no se trata como comprobante confirmado. No se implementó todavía consulta a FacturApp, asociación de notas de crédito ni persistencia.
 
 Se agregaron pruebas para repetición idéntica, conflicto dentro del archivo, coincidencia interna emitida, registro pendiente, diferencias de importe y filas inválidas. **Las pruebas siguen sin ejecutarse** para evitar consumo de Actions; el cambio tiene revisión estática únicamente.
+
+
+### Inspección de una muestra XLSX real (30/12/2026)
+
+Se inspeccionó el archivo XLSX aportado por el usuario, sin modificarlo ni subirlo al repositorio.
+
+Estructura observada:
+- Una hoja: `Sheet1`.
+- Fila 1: título `Mis Comprobantes Emitidos - CUIT [11 dígitos]`; permite extraer el CUIT declarado del archivo.
+- Fila 2: 28 encabezados.
+- Filas de comprobantes desde la fila 3.
+- Encabezados relevantes exactos: `Fecha`, `Tipo`, `Punto de Venta`, `Número Desde`, `Número Hasta`, `Moneda`, `Imp. Total`.
+- También existen columnas de autorización, receptor, tipo de cambio, netos por alícuota, otros tributos y total IVA.
+
+Contenido de esta muestra:
+- 3 filas de datos.
+- Las 3 son `11 - Factura C`.
+- Moneda `$` en las 3.
+- Importes positivos, sin más de dos decimales.
+- Número Desde = Número Hasta en las 3.
+- Fechas entre 17/11/2026 y 23/11/2026.
+- No contiene notas de débito ni notas de crédito.
+
+Conclusiones:
+1. Se confirma la estructura de 28 columnas y la ubicación de encabezados asumida para este archivo.
+2. Se confirma que el importe a normalizar está en `Imp. Total`, no en `Neto Gravado Total` ni en `Total IVA`.
+3. El CUIT de cabecera puede extraerse del título, pero el importador deberá compararlo con el CUIT del emisor seleccionado y rechazar el archivo completo ante discrepancia.
+4. Esta muestra no permite validar cómo ARCA exporta ND y NC ni el signo de las NC. Esas reglas permanecen pendientes de otra muestra.
+5. El proyecto no tiene actualmente una dependencia de lectura XLSX en `package.json`. La implementación del lector requiere decidir e incorporar una librería compatible; no se añadió una dependencia sin evaluar su impacto.
+
+La muestra contiene solo tres comprobantes y no representa cobertura anual. No debe usarse para concluir que el historial importado está completo.
