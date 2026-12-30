@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularResumenMonotributo } from "./monotributoCalculations";
+import { calcularResumenMonotributo, type MonotributoMovimientoCalculo } from "./monotributoCalculations";
 import type { MonotributoEscala, MonotributoIngreso } from "./monotributoApi";
 
 const escala: MonotributoEscala[] = [{
@@ -71,5 +71,48 @@ describe("calcularResumenMonotributo", () => {
 
     expect(sinCategoria.tope).toBeNull();
     expect(sinVigencia.tope).toBeNull();
+  });
+});
+
+
+describe("movimientos firmados de importación", () => {
+  const ahora = new Date(2026, 11, 29, 12);
+
+  function movimiento(
+    fecha: string,
+    importe: number,
+    estado: MonotributoMovimientoCalculo["estado"] = "valido",
+  ): MonotributoMovimientoCalculo {
+    return { fecha, importe_computable: importe, estado };
+  }
+
+  it("suma facturas y notas de débito y resta notas de crédito", () => {
+    const resumen = calcularResumenMonotributo([
+      movimiento("2026-12-02", 100000),
+      movimiento("2026-12-05", 20000),
+      movimiento("2026-12-08", -15000),
+    ], "A", escala, ahora);
+
+    expect(resumen.acumulado12Meses).toBe(105000);
+    expect(resumen.acumuladoAnual).toBe(105000);
+    expect(resumen.meses.reduce((sum, mes) => sum + mes.total, 0)).toBe(105000);
+  });
+
+  it("excluye movimientos pendientes y conflictos del acumulado", () => {
+    const resumen = calcularResumenMonotributo([
+      movimiento("2026-12-02", 100000),
+      movimiento("2026-12-05", -20000, "pendiente_revision"),
+      movimiento("2026-12-08", 50000, "conflicto"),
+    ], "A", escala, ahora);
+
+    expect(resumen.acumulado12Meses).toBe(100000);
+  });
+
+  it("no altera el comportamiento de los ingresos manuales positivos", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("manual-1", "2026-12-02", 100000),
+    ], "A", escala, ahora);
+
+    expect(resumen.acumulado12Meses).toBe(100000);
   });
 });
