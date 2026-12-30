@@ -278,3 +278,6 @@ Se conserva el importe original y se calcula por separado el importe firmado. La
 Se agregaron pruebas para Factura/ND/NC, NC con ambos signos de origen, rangos, moneda extranjera, importe negativo en factura, fechas imposibles/futuras e identidad fiscal.
 
 **Límites deliberados:** no se implementó aún lectura XLSX, reconocimiento de encabezados, deduplicación entre archivos, conciliación con comprobantes internos, validación de NC contra factura original ni persistencia. El lector real debe esperar una muestra XLSX auténtica y autorizada; el normalizador no demuestra que el formato de exportación sea exactamente el supuesto. Las pruebas nuevas aún no fueron ejecutadas.
+
+
+También se añadió una validación de precisión: importes con más de dos decimales quedan pendientes de revisión, sin redondeo silencioso. Se cubrió con una prueba unitaria adicional.
