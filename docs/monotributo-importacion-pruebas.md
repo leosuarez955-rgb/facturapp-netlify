@@ -329,3 +329,35 @@ Conclusiones:
 5. El proyecto no tiene actualmente una dependencia de lectura XLSX en `package.json`. La implementación del lector requiere decidir e incorporar una librería compatible; no se añadió una dependencia sin evaluar su impacto.
 
 La muestra contiene solo tres comprobantes y no representa cobertura anual. No debe usarse para concluir que el historial importado está completo.
+
+
+### Muestra XLSX real inspeccionada (30/12/2026)
+
+Se inspeccionó una muestra XLSX real aportada para esta tarea. El archivo no se copió al repositorio ni se incluyeron datos identificatorios del emisor.
+
+**Estructura confirmada:**
+- Hoja: `Sheet1`.
+- Fila 1: título `Mis Comprobantes Emitidos - CUIT [11 dígitos]`.
+- Fila 2: 28 encabezados.
+- Datos desde la fila 3.
+- Encabezados relevantes: `Fecha`, `Tipo`, `Punto de Venta`, `Número Desde`, `Número Hasta`, `Moneda`, `Imp. Total`.
+- El resto de las columnas incluye autorización, datos del receptor, tipo de cambio, importes netos por alícuota, tributos y total IVA.
+
+**Contenido observado en la muestra:**
+- 3 comprobantes, todos tipo `11 - Factura C`.
+- Moneda `$` en los tres.
+- Número Desde igual a Número Hasta en los tres.
+- Importes positivos y con hasta dos decimales.
+- Fechas entre 17/11/2026 y 23/11/2026.
+- No hay notas de débito ni notas de crédito.
+
+**Decisiones que sí quedan respaldadas:**
+1. El parser debe localizar los encabezados por su texto, no depender únicamente de posiciones fijas.
+2. Para estas Facturas C, el importe a normalizar es `Imp. Total`; no usar `Neto Gravado Total` ni `Total IVA`.
+3. El CUIT se puede extraer del título y debe compararse con el CUIT del emisor seleccionado. Si no coincide, rechazar el archivo completo.
+4. Los datos de receptor no son necesarios para la identidad fiscal de la fila y pueden estar vacíos.
+5. La muestra no valida los formatos ni signos de ND/NC; no ampliar la regla a esos tipos hasta contar con ejemplos reales.
+
+**Cobertura:** tres comprobantes de noviembre de 2026 no demuestran cobertura de los últimos 12 meses. El importador deberá informar fechas mínima y máxima y advertir cuando el archivo no cubra el período requerido.
+
+**Dependencias:** la inspección de `package.json` en esta rama no encontró una biblioteca XLSX declarada. Tampoco se encontró `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock` en la raíz. No se agregó ninguna dependencia ni se ejecutaron instalaciones. Antes de implementar el lector hay que revisar el gestor de paquetes y el tamaño/licencia/mantenimiento de la opción elegida.
