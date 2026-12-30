@@ -245,3 +245,18 @@ Ese registro es anterior a las migraciones `20261223150000`, `20261223184359` y 
 - No se encontró todavía ninguna tabla o migración de persistencia de comprobantes importados en las ramas revisadas.
 
 **Conclusión operativa:** se cerró la comparación estática de las ramas disponibles, pero no el estado vivo de staging. No crear migración de importación ni asumir que la agenda ya está migrada. Para cerrar ese punto hace falta una lectura autorizada y de solo lectura del ledger/catálogo de staging, o un export de esquema reciente sin datos. No se accedió a Supabase remoto ni se ejecutó SQL.
+
+
+### Ajuste del período informativo de Mi Monotributo (30/12/2026)
+
+En la revisión del panel se detectó que el acumulado móvil empezaba en el mismo día del año anterior, mientras que el detalle mostraba únicamente 12 meses calendario. En los días finales del mes, esto podía dejar movimientos de un mes parcial dentro del acumulado pero fuera del desglose mensual.
+
+Se alineó el criterio informativo a **12 meses calendario completos: mes actual y los 11 anteriores**. El período del acumulado y las 12 filas del detalle ahora comparten exactamente las mismas fechas límite por mes. Se agregó una prueba para verificar que un ingreso del último día del año anterior quede fuera del período cuando el panel ya muestra enero-diciembre del año actual.
+
+Este criterio del panel no reemplaza el cálculo legal de recategorización: el corte semestral de ARCA debe mantenerse como una regla diferenciada y evaluarse en su fecha correspondiente.
+
+Archivos modificados:
+- `src/features/monotributo/monotributoCalculations.ts`
+- `src/features/monotributo/monotributoCalculations.test.ts`
+
+La prueba nueva fue agregada, pero todavía no se ejecutaron `npm test` ni `npm run build`. No se tocó persistencia, backend, SQL ni Supabase remoto.
