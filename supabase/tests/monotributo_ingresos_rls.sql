@@ -1,4 +1,4 @@
--- Local PostgreSQL integration test for manual Monotributo income ownership.
+-- Local PostgreSQL integration test for manual Monotributo income ownership and date integrity.
 -- Run from the repository root with psql -f supabase/tests/monotributo_ingresos_rls.sql.
 
 \set ON_ERROR_STOP on
