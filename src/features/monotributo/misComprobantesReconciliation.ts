@@ -30,6 +30,21 @@ function mismoContenido(
     a.importeComputable === b.importeComputable;
 }
 
+function esComputable(
+  movimiento: MisComprobantesNormalizado,
+): movimiento is MisComprobantesNormalizado & {
+  claveFiscal: string;
+  fecha: string;
+  tipoComprobante: 11 | 12 | 13;
+  importeComputable: number;
+} {
+  return movimiento.estado === "valido" &&
+    movimiento.claveFiscal !== null &&
+    movimiento.fecha !== null &&
+    movimiento.tipoComprobante !== null &&
+    movimiento.importeComputable !== null;
+}
+
 /**
  * Deduplicates parsed rows in memory and reconciles them with internal invoices.
  * Only confirmed internal invoices can be treated as a definitive match.
@@ -39,8 +54,15 @@ export function conciliarComprobantesImportados(
   movimientos: MisComprobantesNormalizado[],
   internos: ComprobanteInternoConciliacion[] = [],
 ): FilaConciliada[] {
-  const vistos = new Map<string, MisComprobantesNormalizado>();
+  const grupos = new Map<string, typeof movimientos>();
   const internosPorClave = new Map<string, ComprobanteInternoConciliacion[]>();
+
+  for (const movimiento of movimientos) {
+    if (!esComputable(movimiento)) continue;
+    const grupo = grupos.get(movimiento.claveFiscal) ?? [];
+    grupo.push(movimiento);
+    grupos.set(movimiento.claveFiscal, grupo);
+  }
 
   for (const interno of internos) {
     const existentes = internosPorClave.get(interno.claveFiscal) ?? [];
@@ -48,32 +70,30 @@ export function conciliarComprobantesImportados(
     internosPorClave.set(interno.claveFiscal, existentes);
   }
 
+  const procesados = new Set<string>();
+
   return movimientos.map((movimiento) => {
     const observaciones = [...movimiento.observaciones];
-    const clave = movimiento.claveFiscal;
-
-    if (movimiento.estado !== "valido" || !clave || movimiento.fecha === null ||
-        movimiento.tipoComprobante === null || movimiento.importeComputable === null) {
+    if (!esComputable(movimiento)) {
       return { movimiento, resultado: "conflicto", observaciones };
     }
 
-    const previo = vistos.get(clave);
-    if (previo) {
-      const igual = mismoContenido(movimiento, {
-        fecha: previo.fecha!,
-        tipoComprobante: previo.tipoComprobante!,
-        importeComputable: previo.importeComputable!,
-      });
-      if (igual) {
-        observaciones.push("Comprobante repetido dentro del archivo; no debe sumarse nuevamente.");
-        return { movimiento, resultado: "duplicado_en_archivo", observaciones };
-      }
-      observaciones.push("La misma identidad fiscal aparece con datos diferentes dentro del archivo.");
+    const grupo = grupos.get(movimiento.claveFiscal) ?? [];
+    const grupoInconsistente = grupo.some((otro) =>
+      !mismoContenido(movimiento, otro)
+    );
+    if (grupoInconsistente) {
+      observaciones.push("La misma identidad fiscal aparece con datos diferentes dentro del archivo; todas sus filas requieren revisión.");
       return { movimiento, resultado: "conflicto", observaciones };
     }
-    vistos.set(clave, movimiento);
 
-    const coincidencias = internosPorClave.get(clave) ?? [];
+    if (procesados.has(movimiento.claveFiscal)) {
+      observaciones.push("Comprobante repetido dentro del archivo; no debe sumarse nuevamente.");
+      return { movimiento, resultado: "duplicado_en_archivo", observaciones };
+    }
+    procesados.add(movimiento.claveFiscal);
+
+    const coincidencias = internosPorClave.get(movimiento.claveFiscal) ?? [];
     if (coincidencias.length > 1) {
       observaciones.push("Hay más de un registro interno con la misma identidad fiscal; requiere conciliación manual.");
       return { movimiento, resultado: "conflicto", observaciones };
