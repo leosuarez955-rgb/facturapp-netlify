@@ -390,3 +390,17 @@ Pruebas añadidas en `misComprobantesXlsx.test.ts`:
 - No se ejecutaron `npm test` ni `npm run build`; el cambio permanece sin validación de ejecución. No se abrió PR ni se disparó CI.
 
 No se modificó Supabase, no se creó SQL, no se desplegó nada y la emisión ARCA continúa fuera de alcance.
+
+
+### Revisión estática adicional del lector y corrección de validación (30/12/2026)
+
+Se contrastó el lector con la estructura XML interna del XLSX real aportado, sin subirlo al repositorio. La comprobación local confirmó:
+- La primera hoja se resuelve mediante `rId1` a `worksheets/sheet1.xml`.
+- El libro contiene las filas 1 a 5; título en fila 1, 28 encabezados en fila 2 y tres comprobantes en filas 3 a 5.
+- Los textos están almacenados como cadenas inline, formato que el lector contempla.
+- Las fechas están guardadas como texto `dd/mm/aaaa`, y los importes como valores numéricos.
+- Las referencias de columnas llegan hasta `AB`; el cálculo de columnas admite más de una letra.
+
+Durante esta revisión se encontró y corrigió un defecto en las expresiones regulares del normalizador: los patrones de fecha y CUIT tenían barras invertidas duplicadas y no reconocían valores válidos. Se corrigieron los patrones para que acepten fechas `dd/mm/aaaa` y CUIT de 11 dígitos. Las pruebas existentes de normalización cubren estos caminos, pero **no se ejecutaron**; la corrección queda pendiente de ejecución de `npm test` y `npm run build`.
+
+Esto refuerza que el estado sigue siendo revisión estática, no validación funcional completa.
