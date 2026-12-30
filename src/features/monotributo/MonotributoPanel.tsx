@@ -62,7 +62,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [emisorId, reload]);
+  }, [emisorId, userId, reload]);
 
   const proximaRecategorizacion = obtenerProximaRecategorizacion();
   const fechaRecategorizacion = new Date(`${proximaRecategorizacion.fecha}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
