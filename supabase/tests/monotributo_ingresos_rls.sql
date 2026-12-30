@@ -55,7 +55,7 @@ BEGIN
   VALUES
     ('11111111-1111-4111-8111-111111111111',
      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-     CURRENT_DATE, 125000.50, 'Ingreso propio');
+     (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, 125000.50, 'Ingreso propio');
 
   SELECT count(*) INTO v_count FROM public.monotributo_ingresos;
   IF v_count <> 1 THEN RAISE EXCEPTION 'User A should see exactly one income row, got %', v_count; END IF;
@@ -78,7 +78,7 @@ BEGIN
     VALUES
       ('22222222-2222-4222-8222-222222222222',
        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-       CURRENT_DATE, 999);
+       (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, 999);
     RAISE EXCEPTION 'Cross-account income insert unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -114,7 +114,7 @@ BEGIN
   VALUES
     ('22222222-2222-4222-8222-222222222222',
      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-     CURRENT_DATE, 250000, 'Ingreso del segundo usuario');
+     (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, 250000, 'Ingreso del segundo usuario');
 
   SELECT count(*) INTO v_count FROM public.monotributo_ingresos;
   IF v_count <> 1 THEN RAISE EXCEPTION 'User B should see exactly one own income row, got %', v_count; END IF;
