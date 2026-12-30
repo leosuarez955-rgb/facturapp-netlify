@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertTriangle, CalendarDays, CheckCircle2, CircleAlert, Gauge, LoaderCircle, Plus, RefreshCw, Save, TrendingUp } from "lucide-react";
 import { calcularResumenMonotributo, formatearARS, obtenerProximaRecategorizacion } from "./monotributoCalculations";
@@ -32,12 +32,19 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
+  const requestScopeRef = useRef({ scope: `${userId}:${emisorId}`, version: 0 });
+  const currentScope = `${userId}:${emisorId}`;
+  if (requestScopeRef.current.scope !== currentScope) {
+    requestScopeRef.current = { scope: currentScope, version: requestScopeRef.current.version + 1 };
+  }
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
     setMessage("");
+    setSavingCategory(false);
+    setSavingIncome(false);
     if (!emisorId) {
       setData({ categoria: null, ingresos: [], escalas: [] });
       setCategoria("");
@@ -72,17 +79,21 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
 
   async function guardarCategoria() {
     if (!emisorId || !userId || !categoria) return;
+    const requestVersion = requestScopeRef.current.version;
+    const isCurrentRequest = () => requestScopeRef.current.version === requestVersion;
     setSavingCategory(true);
     setError("");
     setMessage("");
     try {
       await guardarCategoriaMonotributo(emisorId, userId, categoria);
+      if (!isCurrentRequest()) return;
       setData((current) => ({ ...current, categoria }));
       setMessage("Categoría guardada para este emisor.");
     } catch (err) {
+      if (!isCurrentRequest()) return;
       setError(err instanceof Error ? err.message : "No se pudo guardar la categoría.");
     } finally {
-      setSavingCategory(false);
+      if (isCurrentRequest()) setSavingCategory(false);
     }
   }
 
@@ -90,6 +101,8 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
     event.preventDefault();
     const amount = Number(importe.replace(",", "."));
     if (!emisorId || !userId || !Number.isFinite(amount) || amount <= 0 || !fecha) return;
+    const requestVersion = requestScopeRef.current.version;
+    const isCurrentRequest = () => requestScopeRef.current.version === requestVersion;
     setSavingIncome(true);
     setError("");
     setMessage("");
@@ -101,14 +114,16 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
         importeComputable: amount,
         descripcion,
       });
+      if (!isCurrentRequest()) return;
       setImporte("");
       setDescripcion("");
       setMessage("Ingreso computable registrado.");
       setReload((value) => value + 1);
     } catch (err) {
+      if (!isCurrentRequest()) return;
       setError(err instanceof Error ? err.message : "No se pudo registrar el ingreso.");
     } finally {
-      setSavingIncome(false);
+      if (isCurrentRequest()) setSavingIncome(false);
     }
   }
 
