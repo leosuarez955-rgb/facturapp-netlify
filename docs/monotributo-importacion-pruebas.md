@@ -74,3 +74,26 @@ La fecha de emisión será la imputación inicial para el acumulado informativo.
 - La segunda ejecución de importación no altera el resultado.
 - El motor actual es la única fuente de cálculo.
 - No hay llamadas de red, secretos, CUIT reales, cambios remotos ni activación de emisión ARCA.
+
+## Auditoría de compatibilidad con el código existente
+
+Revisión estática de la rama `feat/mi-monotributo-manual`:
+
+- `MonotributoIngreso.origen` actualmente solo admite `"manual"`.
+- La migración `20261229153000_monotributo_manual_income.sql` limita `importe_computable` a valores mayores que cero y `origen` a `manual`.
+- `calcularResumenMonotributo` descarta importes menores o iguales a cero. Por lo tanto, hoy no puede computar notas de crédito.
+- La consulta de `cargarMonotributo` obtiene solo los ingresos de la tabla manual; no consulta comprobantes importados ni historial FacturApp.
+- No hay aún un contrato de persistencia para la identidad fiscal CUIT + PV + tipo + número.
+
+Conclusión: no es correcto conectar directamente el CSV al motor actual. Antes hay que ampliar el modelo de movimientos y el origen permitido, preservando la compatibilidad de los registros manuales. La modificación de la migración ya existente no debe hacerse suponiendo que nunca fue aplicada; primero se deberá definir una migración nueva, aditiva y reversible para entornos donde la anterior ya exista.
+
+### Cambios necesarios antes de integrar
+
+1. Introducir un tipo de movimiento normalizado con importe firmado, tipo/origen y clave fiscal de identidad.
+2. Mantener el registro manual actual compatible y positivo.
+3. Cambiar el cálculo para sumar importes firmados válidos, sin filtrar notas de crédito por ser negativas.
+4. Definir si el almacenamiento unificado será una tabla nueva de movimientos importados o una vista/consulta de movimientos; no reutilizar `monotributo_ingresos` sin revisar sus constraints y semántica.
+5. Resolver la deduplicación entre importación y comprobantes FacturApp mediante identidad fiscal y vínculo con el registro interno.
+6. Incorporar cobertura temporal y estado de revisión; los registros pendientes/conflictivos no entran al acumulado.
+
+No se modificó el motor, la migración ni el backend en esta etapa.
