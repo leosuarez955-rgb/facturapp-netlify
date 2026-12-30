@@ -166,7 +166,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
                 <article className="monotributo-stat-card">
                   <span>Ingresos computables · últimos 12 meses</span>
                   <strong>{formatearARS(resumen.acumulado12Meses)}</strong>
-                  <small>Ventana móvil de 12 meses</small>
+                  <small>Mes actual y 11 meses anteriores</small>
                 </article>
                 <article className="monotributo-stat-card">
                   <span>Ingresos computables · año calendario</span>
