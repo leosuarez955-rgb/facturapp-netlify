@@ -1,0 +1,76 @@
+# Pruebas de importación de Mis Comprobantes (datos ficticios)
+
+Estado: especificación y fixture inicial; todavía no implementa el importador ni modifica la base de datos.
+
+## Alcance
+
+- Probar el contrato de normalización para comprobantes emitidos.
+- Alimentar el motor existente de Mi Monotributo; no crear un segundo cálculo.
+- No llamar a ARCA, no emitir comprobantes y no usar datos fiscales reales.
+- El CSV incluido es una representación de prueba de las columnas conocidas del XLSX, no una copia exacta del formato descargado de ARCA. El lector XLSX real deberá verificarse con un archivo de muestra autorizado antes de implementar.
+
+## Fixture
+
+`fixtures/mis-comprobantes-sintetico.csv` contiene:
+- Una Factura C (tipo 11) por $100.000.
+- Una Nota de Débito C (tipo 12) por $20.000.
+- Una Nota de Crédito C (tipo 13) por $15.000.
+- Una repetición idéntica de la primera factura.
+- Una repetición de la misma identidad con importe distinto.
+- Un rango con Número Desde distinto de Número Hasta.
+- Un comprobante en USD.
+
+El CUIT de cabecera es ficticio y no identifica a un contribuyente.
+
+## Resultado esperado por fila
+
+| Caso | Resultado esperado |
+|---|---|
+| Factura C $100.000 | Válida; impacto +100.000 |
+| Nota de Débito C $20.000 | Válida; impacto +20.000 |
+| Nota de Crédito C $15.000 | Válida; impacto -15.000, sujeto a validar formato de signo |
+| Factura idéntica repetida | Duplicado; no sumar nuevamente |
+| Misma clave con importe $110.000 | Conflicto; no sobrescribir ni sumar |
+| Número Desde/Hasta diferentes | Pendiente de revisión; no sumar automáticamente |
+| Moneda USD | Pendiente de revisión; excluida del cálculo inicial |
+
+## Casos adicionales obligatorios
+
+1. CUIT de cabecera distinto del emisor seleccionado: rechazar el archivo completo.
+2. Campo obligatorio ausente o inválido: registrar error por fila; no inferir valores.
+3. Fecha inválida o futura: rechazar la fila.
+4. Importe vacío, no numérico o con precisión inesperada: revisión; no redondear silenciosamente.
+5. Reimportación del mismo archivo: resultado idempotente, sin duplicar importes.
+6. Factura previamente registrada como emitida por FacturApp: reconocer misma identidad y no duplicar.
+7. Nota de crédito vinculada: validar referencia a factura original y que las NC acumuladas no superen el importe original.
+8. Dos emisores distintos con mismo PV/tipo/número: mantener aislamiento por CUIT emisor.
+9. Comprobante de un período anterior a la cobertura disponible: informar cobertura parcial.
+10. Nota de crédito con importe ya negativo en origen: normalizar una sola vez; nunca invertir el signo dos veces.
+
+## Reglas de identidad y normalización
+
+Clave candidata: CUIT emisor + punto de venta + tipo de comprobante + número. Para rangos, no aceptar automáticamente hasta definir el tratamiento de comprobantes agrupados.
+
+El importe original debe conservarse separado del importe computable normalizado. El signo se determina por tipo: factura y nota de débito suman; nota de crédito resta. Antes de fijar esta regla para el XLSX real, verificar si ARCA exporta importes con signo o magnitud positiva.
+
+Conservar origen, fecha de importación, huella del archivo y estado de revisión. No sobrescribir conflictos. La deduplicación debe operar por identidad, y la comparación de contenido debe detectar diferencias.
+
+## Integración con Mi Monotributo
+
+La capa de importación entrega movimientos normalizados al motor actual. No modifica directamente los acumulados ni crea un cálculo alternativo. El motor debe poder distinguir:
+- importe computable;
+- fecha de imputación inicial;
+- origen (FacturApp/importación/declaración manual);
+- estado (válido/revisión/conflicto).
+
+La fecha de emisión será la imputación inicial para el acumulado informativo. Los servicios, anticipos y servicios continuos pueden requerir revisión del período real de prestación. No presentar un resultado incompleto como total fiscal definitivo.
+
+## Criterios de aceptación
+
+- Las filas válidas de la fixture producen un neto provisional de $105.000 (100.000 + 20.000 - 15.000).
+- La repetición idéntica no cambia el neto.
+- El conflicto de importe no cambia el neto.
+- Los casos de moneda extranjera y rango quedan fuera del neto automático.
+- La segunda ejecución de importación no altera el resultado.
+- El motor actual es la única fuente de cálculo.
+- No hay llamadas de red, secretos, CUIT reales, cambios remotos ni activación de emisión ARCA.
