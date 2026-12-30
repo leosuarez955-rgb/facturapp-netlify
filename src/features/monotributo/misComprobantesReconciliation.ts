@@ -57,8 +57,11 @@ export function conciliarComprobantesImportados(
   const grupos = new Map<string, typeof movimientos>();
   const internosPorClave = new Map<string, ComprobanteInternoConciliacion[]>();
 
+  // Include rows pending review when grouping by fiscal identity. Otherwise a
+  // valid row could be imported even though the same identity also appears in
+  // the file with invalid currency, amount, or other conflicting content.
   for (const movimiento of movimientos) {
-    if (!esComputable(movimiento)) continue;
+    if (!movimiento.claveFiscal) continue;
     const grupo = grupos.get(movimiento.claveFiscal) ?? [];
     grupo.push(movimiento);
     grupos.set(movimiento.claveFiscal, grupo);
@@ -80,7 +83,7 @@ export function conciliarComprobantesImportados(
 
     const grupo = grupos.get(movimiento.claveFiscal) ?? [];
     const grupoInconsistente = grupo.some((otro) =>
-      !mismoContenido(movimiento, otro)
+      !esComputable(otro) || !mismoContenido(movimiento, otro)
     );
     if (grupoInconsistente) {
       observaciones.push("La misma identidad fiscal aparece con datos diferentes dentro del archivo; todas sus filas requieren revisión.");
