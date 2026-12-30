@@ -96,7 +96,7 @@ Conclusión: no es correcto conectar directamente el CSV al motor actual. Antes 
 5. Resolver la deduplicación entre importación y comprobantes FacturApp mediante identidad fiscal y vínculo con el registro interno.
 6. Incorporar cobertura temporal y estado de revisión; los registros pendientes/conflictivos no entran al acumulado.
 
-No se modificó el motor, la migración ni el backend en esta etapa.
+En la auditoría inicial no se modificaron el motor, la migración ni el backend. La adaptación posterior del motor se documenta en la sección siguiente.
 
 
 ## Primera adaptación del motor (rama de pruebas)
