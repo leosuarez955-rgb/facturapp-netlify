@@ -20,7 +20,7 @@ export type MisComprobantesNormalizado = {
 };
 
 function normalizarFechaAR(value: string): string | null {
-  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(value.trim());
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
   if (!match) return null;
   const day = Number(match[1]);
   const month = Number(match[2]);
@@ -36,7 +36,7 @@ function normalizarFechaAR(value: string): string | null {
 
 /**
  * Normalizes one already-parsed row from ARCA's "Mis Comprobantes Emitidos".
- * XLSX column extraction is deliberately separate until a real sample file is verified.
+ * XLSX column extraction is handled by the separate local workbook reader.
  */
 export function normalizarFilaMisComprobantes(
   fila: MisComprobantesFila,
@@ -48,7 +48,7 @@ export function normalizarFilaMisComprobantes(
     ? fila.tipoComprobante as 11 | 12 | 13
     : null;
 
-  if (!/^\\d{11}$/.test(fila.cuitEmisor)) observaciones.push("CUIT emisor inválido.");
+  if (!/^\d{11}$/.test(fila.cuitEmisor)) observaciones.push("CUIT emisor inválido.");
   if (!fecha) observaciones.push("Fecha de emisión inválida.");
   else {
     const hoyISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
@@ -68,7 +68,7 @@ export function normalizarFilaMisComprobantes(
   }
 
   const identidadValida =
-    /^\\d{11}$/.test(fila.cuitEmisor) &&
+    /^\d{11}$/.test(fila.cuitEmisor) &&
     tipo !== null &&
     Number.isInteger(fila.puntoVenta) && fila.puntoVenta > 0 &&
     Number.isInteger(fila.numeroDesde) && fila.numeroDesde > 0 &&
