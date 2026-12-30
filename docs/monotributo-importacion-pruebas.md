@@ -404,3 +404,13 @@ Se contrastó el lector con la estructura XML interna del XLSX real aportado, si
 Durante esta revisión se encontró y corrigió un defecto en las expresiones regulares del normalizador: los patrones de fecha y CUIT tenían barras invertidas duplicadas y no reconocían valores válidos. Se corrigieron los patrones para que acepten fechas `dd/mm/aaaa` y CUIT de 11 dígitos. Las pruebas existentes de normalización cubren estos caminos, pero **no se ejecutaron**; la corrección queda pendiente de ejecución de `npm test` y `npm run build`.
 
 Esto refuerza que el estado sigue siendo revisión estática, no validación funcional completa.
+
+## Revisión estática adicional
+
+En una revisión posterior se detectó y corrigió un caso de conciliación: una fila válida podía quedar como importable si otra fila con la misma identidad fiscal estaba pendiente de revisión. Ahora se agrupan todas las filas que conservan identidad fiscal, incluidas las que tienen problemas de moneda o importe; si el grupo contiene una fila no computable o contenido diferente, todas quedan en conflicto.
+
+También se limita el procesamiento del contenedor XLSX a 256 entradas y 40 MB descomprimidos en total, además del límite individual por entrada, para reducir el riesgo de archivos ZIP expansivos.
+
+Se ajustaron las pruebas de conciliación para que el caso de identidad repetida con datos diferentes espere conflicto en todas las filas, y se agregó cobertura para una fila válida acompañada por otra fila de la misma identidad marcada para revisión.
+
+Estas modificaciones siguen sin estar verificadas mediante ejecución: no se ejecutaron `npm test` ni `npm run build`.
