@@ -10,6 +10,11 @@ export type MonotributoResumen = {
   meses: { clave: string; etiqueta: string; total: number }[];
 };
 
+function aCentavos(value: number | string): number {
+  const importe = Number(value);
+  return Number.isFinite(importe) ? Math.round((importe + Number.EPSILON) * 100) : 0;
+}
+
 function fechaLocal(fecha: Date): string {
   const year = fecha.getFullYear();
   const month = String(fecha.getMonth() + 1).padStart(2, "0");
@@ -31,18 +36,20 @@ export function calcularResumenMonotributo(
 
   const valores = ingresos.map((ingreso) => ({
     fecha: ingreso.fecha,
-    importe: Number(ingreso.importe_computable),
+    importeCentavos: aCentavos(ingreso.importe_computable),
   })).filter((ingreso) =>
-    Number.isFinite(ingreso.importe) && ingreso.importe > 0 &&
+    ingreso.importeCentavos > 0 &&
     ingreso.fecha <= hoy
   );
 
-  const acumulado12Meses = valores
+  const acumulado12Centavos = valores
     .filter((ingreso) => ingreso.fecha >= desde12)
-    .reduce((total, ingreso) => total + ingreso.importe, 0);
-  const acumuladoAnual = valores
+    .reduce((total, ingreso) => total + ingreso.importeCentavos, 0);
+  const acumuladoAnualCentavos = valores
     .filter((ingreso) => ingreso.fecha >= inicioAnio)
-    .reduce((total, ingreso) => total + ingreso.importe, 0);
+    .reduce((total, ingreso) => total + ingreso.importeCentavos, 0);
+  const acumulado12Meses = acumulado12Centavos / 100;
+  const acumuladoAnual = acumuladoAnualCentavos / 100;
 
   const escala = escalas.find((item) =>
     item.categoria === categoria &&
@@ -50,15 +57,19 @@ export function calcularResumenMonotributo(
     (!item.vigencia_hasta || item.vigencia_hasta >= hoy)
   );
   const tope = escala ? Number(escala.tope_ingresos) : null;
-  const porcentaje = tope && Number.isFinite(tope) ? (acumulado12Meses / tope) * 100 : null;
-  const restante = tope && Number.isFinite(tope) ? Math.max(0, tope - acumulado12Meses) : null;
+  const topeCentavos = tope !== null ? aCentavos(tope) : 0;
+  const porcentaje = topeCentavos > 0 ? (acumulado12Centavos / topeCentavos) * 100 : null;
+  const restante = topeCentavos > 0
+    ? Math.max(0, topeCentavos - acumulado12Centavos) / 100
+    : null;
 
   const meses = Array.from({ length: 12 }, (_, index) => {
     const fecha = new Date(ahora.getFullYear(), ahora.getMonth() - (11 - index), 1);
     const clave = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`;
-    const total = valores
+    const totalCentavos = valores
       .filter((ingreso) => ingreso.fecha.startsWith(clave) && ingreso.fecha >= desde12)
-      .reduce((sum, ingreso) => sum + ingreso.importe, 0);
+      .reduce((sum, ingreso) => sum + ingreso.importeCentavos, 0);
+    const total = totalCentavos / 100;
     return {
       clave,
       etiqueta: fecha.toLocaleDateString("es-AR", { month: "short", year: "2-digit" }),
