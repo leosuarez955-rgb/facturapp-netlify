@@ -113,3 +113,36 @@ Comportamiento incorporado:
 Se agregaron pruebas unitarias para neto de factura + nota de débito - nota de crédito, exclusión de pendientes/conflictos y compatibilidad con ingresos manuales.
 
 **Limitación actual:** esto prepara el motor, pero todavía no conecta una fuente de datos importados ni cambia la persistencia. Las pruebas fueron agregadas al repositorio, pero no se ejecutaron en un entorno de build en esta sesión; deben correr `npm test` y `npm run build` antes de considerar validado el cambio.
+
+
+## Auditoría de persistencia y diseño previo a migración
+
+Revisión estática de la rama de pruebas:
+
+- La tabla emisores se relaciona con auth.users mediante owner_user_id; el backend valida el emisor contra el usuario autenticado antes de consultar facturas_emitidas.
+- La acción listar_facturas consulta facturas_emitidas por emisor_id y expone tipo de operación, tipo de comprobante, punto de venta, número, fecha e importe, entre otros campos.
+- La migración de Mi Monotributo referencia emisores(id) y mantiene monotributo_ingresos separado de comprobantes fiscales.
+- Las migraciones versionadas disponibles en el repositorio no contienen el DDL original de facturas_emitidas. Por lo tanto, todavía no están verificados sus constraints, índices únicos, tipos exactos, políticas ni la relación de tipo_comprobante con los códigos numéricos ARCA.
+
+### Decisión de diseño
+
+No crear todavía la migración de importación. Primero hay que obtener el DDL real de facturas_emitidas y comprobar si la tabla contiene solo comprobantes efectivamente autorizados o también borradores/estados fallidos. La acción de listado por sí sola no permite establecerlo.
+
+El diseño objetivo queda separado en dos capas:
+
+1. **Lote de importación:** emisor, usuario propietario, CUIT declarado en el archivo, huella SHA-256 del archivo, fecha de carga, cobertura temporal, cantidades procesadas y estado del lote.
+2. **Comprobantes importados normalizados:** emisor, CUIT emisor, PV, código numérico ARCA, número, fecha, moneda, importe original, importe firmado, referencia al comprobante asociado cuando exista, lote de origen y estado de validación.
+
+La identidad fiscal debe ser única por emisor/CUIT + PV + tipo numérico + número. La huella del archivo evita reprocesar el mismo lote, pero no sustituye la deduplicación por comprobante: dos archivos distintos pueden contener el mismo comprobante.
+
+### Reglas de seguridad y conciliación
+
+- Las filas importadas no deben poder insertarse libremente desde el cliente autenticado: el servidor debe validar CUIT, emisor, columnas, tipos, importes, identidad y asociación de NC antes de persistirlas.
+- RLS debe aislar por owner_user_id y verificar que el emisor pertenezca a esa cuenta. El endpoint debe repetir la validación, como hace listar_facturas.
+- No conceder permisos de escritura directa a authenticated sobre comprobantes importados si la validación se realiza mediante Edge Function.
+- No sobrescribir comprobantes FacturApp ni importar duplicados. Si coinciden identidad y contenido, marcar coincidencia; si difiere algún dato fiscal relevante, abrir conflicto y excluir del cálculo hasta revisión.
+- No asumir todavía una FK directa hacia facturas_emitidas: primero hay que conocer su DDL y su semántica de estados.
+- La vista de movimientos para el motor deberá combinar ingresos manuales y comprobantes fiscales válidos sin duplicarlos. La persistencia manual actual permanece intacta.
+- Las notas de crédito deben conservar el importe de origen y su signo normalizado por separado. Antes de computarlas, validar comprobante original y que el acumulado de NC no supere el importe computable de la factura asociada.
+
+**Bloqueo técnico pendiente:** recuperar el DDL efectivo de emisores y facturas_emitidas desde una fuente autorizada o una migración histórica completa. Hasta entonces no se define una migración SQL ni se modifica backend. Esta decisión evita introducir claves únicas o relaciones incompatibles con el esquema real.
