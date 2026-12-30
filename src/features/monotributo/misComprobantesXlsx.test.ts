@@ -4,7 +4,7 @@ import { leerMisComprobantesXlsx } from "./misComprobantesXlsx";
 
 const CUIT = "20123456789";
 
-function makeXlsx(titleCuit = CUIT): Blob {
+function columnLetters(index: number): string {\n  let value = index + 1;\n  let result = "";\n  while (value > 0) {\n    const remainder = (value - 1) % 26;\n    result = String.fromCharCode(65 + remainder) + result;\n    value = Math.floor((value - 1) / 26);\n  }\n  return result;\n}\n\nfunction makeXlsx(titleCuit = CUIT): Blob {
   const headers = [
     "Fecha", "Tipo", "Punto de Venta", "Número Desde", "Número Hasta",
     "Cód. Autorización", "Tipo Doc. Receptor", "Nro. Doc. Receptor",
@@ -17,7 +17,7 @@ function makeXlsx(titleCuit = CUIT): Blob {
   const cells = (row: number, values: Array<string | number | null>) =>
     values.map((value, index) => {
       if (value === null) return "";
-      const col = String.fromCharCode(65 + index);
+      const col = columnLetters(index);
       return typeof value === "number"
         ? `<c r="${col}${row}"><v>${value}</v></c>`
         : `<c r="${col}${row}" t="inlineStr"><is><t>${value}</t></is></c>`;
