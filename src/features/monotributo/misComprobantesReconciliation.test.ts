@@ -22,18 +22,18 @@ describe("conciliarComprobantesImportados", () => {
     expect(result.map((item) => item.resultado)).toEqual(["nuevo", "duplicado_en_archivo"]);
   });
 
-  it("marca conflicto si una identidad se repite con importe diferente", () => {
-    const result = conciliarComprobantesImportados([
-      normalizar(),
-      normalizar({ importeTotal: 110000 }),
-    ]);
-    expect(result.map((item) => item.resultado)).toEqual(["nuevo", "conflicto"]);
-  });
-
   it("marca todas las filas de una identidad inconsistente, incluida la primera", () => {
     const result = conciliarComprobantesImportados([
       normalizar(),
       normalizar({ importeTotal: 110000 }),
+    ]);
+    expect(result.map((item) => item.resultado)).toEqual(["conflicto", "conflicto"]);
+  });
+
+  it("marca también la fila válida si otra fila de la misma identidad requiere revisión", () => {
+    const result = conciliarComprobantesImportados([
+      normalizar(),
+      normalizar({ moneda: "USD" }),
     ]);
     expect(result.map((item) => item.resultado)).toEqual(["conflicto", "conflicto"]);
   });
