@@ -149,12 +149,23 @@ export async function leerMisComprobantesXlsx(
   }
 
   let files: Record<string, Uint8Array>;
+  let entradasZip = 0;
+  let bytesDescomprimidos = 0;
   try {
     files = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-      filter: (entry) => entry.originalSize <= 20 * 1024 * 1024,
+      filter: (entry) => {
+        entradasZip += 1;
+        bytesDescomprimidos += entry.originalSize;
+        return entradasZip <= 256 &&
+          entry.originalSize <= 20 * 1024 * 1024 &&
+          bytesDescomprimidos <= 40 * 1024 * 1024;
+      },
     });
   } catch {
     throw new Error("No se pudo abrir el archivo. Verificá que sea un XLSX válido.");
+  }
+  if (entradasZip > 256 || bytesDescomprimidos > 40 * 1024 * 1024) {
+    throw new Error("El XLSX supera los límites de estructura o tamaño descomprimido permitidos.");
   }
 
   const sheetPath = resolveFirstWorksheetPath(files);
