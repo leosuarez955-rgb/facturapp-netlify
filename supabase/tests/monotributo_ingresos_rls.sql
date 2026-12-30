@@ -42,6 +42,7 @@ INSERT INTO public.emisores (id, owner_user_id) VALUES
   ('22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 \i supabase/migrations/20261229153000_monotributo_manual_income.sql
+\i supabase/migrations/20261230100000_reject_future_monotributo_income_dates.sql
 
 SET ROLE authenticated;
 SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -68,6 +69,15 @@ BEGIN
        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
        (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1, 1000);
     RAISE EXCEPTION 'Future-dated income unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22007' THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE public.monotributo_ingresos
+       SET fecha = (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1
+     WHERE emisor_id = '11111111-1111-4111-8111-111111111111';
+    RAISE EXCEPTION 'Future-dated income update unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '22007' THEN
     NULL;
   END;
