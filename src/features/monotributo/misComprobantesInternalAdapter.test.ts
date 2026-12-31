@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FacturaEmitida } from "../../lib/chat";
 import { adaptarFacturasInternas } from "./misComprobantesInternalAdapter";
+import { conciliarComprobantesImportados } from "./misComprobantesReconciliation";
 
 const base: FacturaEmitida = {
   tipo_operacion: "factura",
@@ -86,5 +87,20 @@ describe("adaptarFacturasInternas", () => {
     );
     expect(result.comprobantes).toHaveLength(50);
     expect(result.completa).toBe(false);
+  });
+
+  it("no vuelve a computar una Factura C ya confirmada en FacturApp", () => {
+    const historial = adaptarFacturasInternas([base], "20123456789");
+    const filas = [{
+      claveFiscal: "20123456789|1|11|25",
+      fecha: "2026-12-10",
+      tipoComprobante: 11 as const,
+      importeOriginal: 100000,
+      importeComputable: 100000,
+      estado: "valido" as const,
+      observaciones: [],
+    }];
+    const resultado = conciliarComprobantesImportados(filas, historial.comprobantes);
+    expect(resultado[0].resultado).toBe("coincide_facturapp");
   });
 });
