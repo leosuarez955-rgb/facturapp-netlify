@@ -414,3 +414,22 @@ También se limita el procesamiento del contenedor XLSX a 256 entradas y 40 MB d
 Se ajustaron las pruebas de conciliación para que el caso de identidad repetida con datos diferentes espere conflicto en todas las filas, y se agregó cobertura para una fila válida acompañada por otra fila de la misma identidad marcada para revisión.
 
 Estas modificaciones siguen sin estar verificadas mediante ejecución: no se ejecutaron `npm test` ni `npm run build`.
+
+
+### Control de notas de crédito antes de computarlas
+
+La exportación XLSX que se inspeccionó no contiene una columna de comprobantes asociados. ARCA establece que las notas de crédito deben relacionarse con una o más facturas o documentos equivalentes emitidos previamente; el servicio WSFEv1 modela esas relaciones mediante `CbtesAsoc`.
+
+Por seguridad, el normalizador ya no resta automáticamente una NC. La deja en `pendiente_revision` y sin importe computable. Se agregó una capa pura que solo permite computarla cuando:
+
+- Se confirmó cobertura completa del período importado.
+- Todas las NC del archivo tienen asociaciones explícitas.
+- Cada asociación apunta a una factura o nota de débito válida, del mismo emisor y con fecha no posterior a la NC.
+- Los importes asignados suman exactamente el total de cada NC.
+- La suma de NC asignadas a cada comprobante original no supera su importe.
+
+La asociación admite distribuir una NC entre más de un comprobante original mediante importes enteros en centavos. Si falta cobertura, asociación o hay una inconsistencia, la NC permanece pendiente y no modifica el acumulado.
+
+**Límite actual:** esta validación pura todavía no está conectada a una pantalla de vista previa ni a persistencia. La cobertura completa debe ser confirmada por la futura interfaz; no se deduce de la primera y última fecha con comprobantes. Tampoco se puede validar una NC cuyo comprobante original no esté presente en el archivo importado.
+
+Se agregaron pruebas unitarias para asociación válida, falta de cobertura, asociación incompleta, asignación que no coincide con el total, acumulado de NC superior a la factura y referencias a otro emisor o a una factura posterior. Estas pruebas todavía requieren ejecución local.
