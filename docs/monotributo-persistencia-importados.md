@@ -142,3 +142,9 @@ Solo se podrán vincular facturas/ND positivas; no se compensan NC contra cargas
 ## 8. Límites vigentes
 
 No se creó ni aplicó una migración de importación. No se modificó Supabase remoto, no se desplegó backend ni frontend, no se habilitó persistencia y no se activó emisión ARCA. Este documento define un diseño para revisar; no autoriza ejecución en producción.
+
+## 9. Lectura del historial interno durante la vista previa
+
+La acción `listar_facturas` usa ahora paginación por cursor (`numero_comprobante`, `id`) en bloques de 500, hasta 5.000 filas, en lugar de paginación por offset. Esto evita que la inserción de un comprobante más reciente desplace los índices de páginas ya leídas. Las filas sin número se omiten porque no tienen identidad fiscal conciliable; el motor no debe tratarlas como comprobantes emitidos confirmados.
+
+El cursor mejora la estabilidad, pero la lectura sigue siendo una serie de consultas HTTP y no una única instantánea MVCC de PostgreSQL. Por eso la vista previa sigue siendo orientativa. La confirmación de importación deberá volver a consultar y validar las identidades dentro de la misma transacción que registra el lote.
