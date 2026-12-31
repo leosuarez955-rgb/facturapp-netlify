@@ -433,3 +433,14 @@ La asociación admite distribuir una NC entre más de un comprobante original me
 **Límite actual:** esta validación pura todavía no está conectada a una pantalla de vista previa ni a persistencia. La cobertura completa debe ser confirmada por la futura interfaz; no se deduce de la primera y última fecha con comprobantes. Tampoco se puede validar una NC cuyo comprobante original no esté presente en el archivo importado.
 
 Se agregaron pruebas unitarias para asociación válida, falta de cobertura, asociación incompleta, asignación que no coincide con el total, acumulado de NC superior a la factura y referencias a otro emisor o a una factura posterior. Estas pruebas todavía requieren ejecución local.
+
+
+### Verificación de cobertura temporal
+
+El lector conserva `fechaDesde`, `fechaHasta` y `rangoObservado` como fechas mínima y máxima **observadas en comprobantes**. No las presenta como el período seleccionado en ARCA.
+
+Se agregó `evaluarCoberturaMisComprobantes`, que compara el rango declarado por el usuario con el período requerido por el cálculo. La cobertura solo se considera completa cuando el rango declarado cubre todo el requerido, no termina en el futuro, no hay filas sin fecha válida y ningún comprobante queda fuera del rango declarado.
+
+Un archivo sin comprobantes puede tener cobertura completa si el usuario declara un rango completo; esto permite distinguir un mes sin ventas de un archivo que no incluyó ese mes. Si no se declara el período descargado, la cobertura queda incompleta aunque las fechas observadas parezcan coincidir.
+
+El resultado de esta función deberá alimentar el parámetro `coberturaCompleta` del validador de notas de crédito. La interfaz para informar el rango todavía no está conectada.
