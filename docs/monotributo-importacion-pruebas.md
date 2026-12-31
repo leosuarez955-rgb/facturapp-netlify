@@ -1,6 +1,6 @@
 # Pruebas de importación de Mis Comprobantes (datos ficticios)
 
-Estado: normalización, lector XLSX local, conciliación y validación pura de notas de crédito implementados en rama. Todavía no hay vista previa integrada ni persistencia.
+Estado: normalización, lector XLSX local, conciliación, validación pura de notas de crédito y vista previa integrada implementados en rama. No hay persistencia de importaciones.
 
 ## Alcance
 
@@ -462,7 +462,7 @@ El resumen se denomina **candidatos computables** y **total candidato, antes de 
 
 La vista previa consulta `listar_facturas(emisorId)` únicamente después de seleccionar y leer un XLSX. La consulta queda limitada al emisor seleccionado; no envía las filas importadas al backend ni escribe ingresos.
 
-El adaptador interno reconoce únicamente códigos 11/12/13 o etiquetas explícitas de comprobantes C, fecha ISO `AAAA-MM-DD`, punto de venta, número e importe numéricos positivos. Solo el estado exacto `emitida` se considera emisión confirmada; `pendiente_verificacion` sigue pendiente y cualquier otro estado queda como no confirmado.
+El adaptador interno traduce la combinación `tipo_comprobante = C` y `tipo_operacion` a los códigos ARCA 11/12/13; también acepta códigos o etiquetas explícitas. Exige fecha ISO `AAAA-MM-DD`, punto de venta, número e importe numéricos positivos. Solo el estado exacto `emitida` se considera emisión confirmada; `pendiente_verificacion` sigue pendiente y cualquier otro estado queda como no confirmado.
 
 La conciliación solo habilita la clasificación `nuevo` cuando pudo interpretar íntegramente el historial devuelto. Si falla la consulta o aparece un registro interno con campos/tipo no reconocidos, las filas sin coincidencia pasan a revisión: no se presentan como nuevas ni se suman al total. Esto evita duplicar ingresos por una adaptación parcial.
 
