@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularResumenMonotributo, type MonotributoMovimientoCalculo } from "./monotributoCalculations";
+import { calcularResumenMonotributo, obtenerProximaRecategorizacion, type MonotributoMovimientoCalculo } from "./monotributoCalculations";
 import type { MonotributoEscala, MonotributoIngreso } from "./monotributoApi";
 
 const escala: MonotributoEscala[] = [{
@@ -50,13 +50,14 @@ describe("calcularResumenMonotributo", () => {
     expect(resumen.acumuladoAnual).toBe(300);
   });
 
-  it("usa 12 meses calendario completos y alinea el acumulado con el detalle mensual", () => {
+  it("cuenta los 12 meses hasta hoy; el gráfico muestra 12 meses calendario", () => {
     const resumen = calcularResumenMonotributo([
       ingreso("1", "2026-01-01", 100),
       ingreso("2", "2025-12-31", 900),
+      ingreso("3", "2025-12-29", 500),
     ], "A", escala, ahora);
 
-    expect(resumen.acumulado12Meses).toBe(100);
+    expect(resumen.acumulado12Meses).toBe(1000);
     expect(resumen.meses).toHaveLength(12);
     expect(resumen.meses.reduce((sum, mes) => sum + mes.total, 0)).toBe(100);
     expect(resumen.meses[0].clave).toBe("2026-01");
@@ -73,6 +74,22 @@ describe("calcularResumenMonotributo", () => {
     expect(resumen.restante).toBe(0);
     expect(resumen.porcentaje).toBe(100);
     expect(resumen.alerta).toBe("limite");
+  });
+
+  it("suma importes en centavos sin errores de precisión decimal", () => {
+    const resumen = calcularResumenMonotributo([
+      ingreso("1", "2026-12-10", 0.1),
+      ingreso("2", "2026-12-11", 0.2),
+    ], "A", [{
+      ...escala[0],
+      tope_ingresos: 0.3,
+    }], ahora);
+
+    expect(resumen.acumulado12Meses).toBe(0.3);
+    expect(resumen.acumuladoAnual).toBe(0.3);
+    expect(resumen.restante).toBe(0);
+    expect(resumen.porcentaje).toBe(100);
+    expect(resumen.meses.reduce((sum, mes) => sum + mes.total, 0)).toBe(0.3);
   });
 
   it("no calcula un tope si no hay categoría o escala vigente", () => {
@@ -127,5 +144,39 @@ describe("movimientos firmados de importación", () => {
     ], "A", escala, ahora);
 
     expect(resumen.acumulado12Meses).toBe(100000);
+  });
+});
+
+describe("obtenerProximaRecategorizacion", () => {
+  it("calcula el próximo vencimiento de febrero desde diciembre", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2026, 11, 29, 12))).toEqual({
+      fecha: "2027-02-05",
+      mes: "febrero",
+      diasRestantes: 38,
+    });
+  });
+
+  it("considera el propio día 5 como fecha límite", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2027, 1, 5, 12))).toEqual({
+      fecha: "2027-02-05",
+      mes: "febrero",
+      diasRestantes: 0,
+    });
+  });
+
+  it("pasa al período de agosto después del vencimiento de febrero", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2027, 1, 6, 12))).toEqual({
+      fecha: "2027-08-05",
+      mes: "agosto",
+      diasRestantes: 180,
+    });
+  });
+
+  it("pasa a febrero del año siguiente después del vencimiento de agosto", () => {
+    expect(obtenerProximaRecategorizacion(new Date(2027, 7, 6, 12))).toEqual({
+      fecha: "2028-02-05",
+      mes: "febrero",
+      diasRestantes: 183,
+    });
   });
 });
