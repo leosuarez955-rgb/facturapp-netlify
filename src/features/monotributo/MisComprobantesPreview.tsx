@@ -250,9 +250,9 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
               </article>
             ))}
           </div>
-          <div className="notice"><AlertTriangle size={17} /><span>{preview.conciliacionDisponible
+          <div className="notice"><AlertTriangle size={17} /><span>{conciliacionDisponible
             ? "La conciliación compara identidades, fechas, tipos e importes con el historial de este emisor. Las coincidencias confirmadas no se cuentan como ingresos nuevos. Las notas de crédito solo pueden asociarse a originales incluidos en el XLSX. Esta vista no registra ingresos ni modifica el historial."
-            : "No se pudo consultar el historial interno; los candidatos no están conciliados contra Facturapp. Esta vista no registra ingresos ni modifica el historial."} No uses el total como resultado fiscal definitivo.</span></div>
+            : "El historial interno no pudo consultarse o contiene registros que no se pudieron interpretar de forma segura. Los comprobantes sin coincidencia quedan para revisión y no se clasifican como nuevos. Esta vista no registra ingresos ni modifica el historial."} No uses el total como resultado fiscal definitivo.</span></div>
         </>
       )}
     </section>
