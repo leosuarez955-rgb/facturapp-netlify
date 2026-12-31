@@ -467,3 +467,21 @@ El adaptador interno reconoce únicamente códigos 11/12/13 o etiquetas explíci
 La conciliación solo habilita la clasificación `nuevo` cuando pudo interpretar íntegramente el historial devuelto. Si falla la consulta o aparece un registro interno con campos/tipo no reconocidos, las filas sin coincidencia pasan a revisión: no se presentan como nuevas ni se suman al total. Esto evita duplicar ingresos por una adaptación parcial.
 
 Las notas de crédito siguen limitadas a asociarse con facturas/ND presentes en el mismo XLSX. La asociación con comprobantes internos todavía no está implementada. No hay persistencia ni modificación del historial.
+
+
+### Contrato real de historial interno y límite de consulta (30/12/2026)
+
+Se inspeccionó estáticamente `listar_facturas` en la rama backend `feat/version-chat-api-staging`. La respuesta expone `tipo_operacion`, `tipo_comprobante`, `punto_venta`, `numero_comprobante`, `fecha_emision`, `importe_total` y `estado`.
+
+La representación de FacturApp no usa directamente el código numérico ARCA en `tipo_comprobante`: almacena la letra (`C`) y separa la operación. El adaptador ahora traduce:
+- `C + factura` → código ARCA 11.
+- `C + nota_debito` → código ARCA 12.
+- `C + nota_credito` → código ARCA 13.
+
+Se conserva compatibilidad con códigos 11/12/13 y etiquetas explícitas cuando aparezcan en otros registros. La fecha debe ser ISO `AAAA-MM-DD`, y el importe debe ser numérico positivo. Solo `estado = emitida` confirma una emisión; `pendiente_verificacion` permanece pendiente y cualquier otro estado se trata como no confirmado.
+
+**Límite importante:** la implementación actual de `listar_facturas` ordena por número descendente y devuelve como máximo 50 registros. El adaptador marca el historial como incompleto cuando recibe 50 filas, porque no puede saber si hay comprobantes anteriores fuera de ese límite. En ese caso, las filas importadas sin coincidencia no deben clasificarse como nuevas. Para conciliación histórica completa habrá que incorporar paginación o un rango de consulta en backend, sin ampliar permisos ni exponer datos de otros emisores.
+
+Se agregó una prueba sintética que verifica que una Factura C ya confirmada se clasifica como `coincide_facturapp` y no vuelve a computarse. También se cubre el mapeo de ND/NC por operación y el límite de 50 registros.
+
+La inspección fue de código, no una llamada al endpoint ni una prueba con datos reales. No se modificó el backend, no se desplegó ni se consultó Supabase remoto. Las pruebas siguen sin ejecutarse localmente.
