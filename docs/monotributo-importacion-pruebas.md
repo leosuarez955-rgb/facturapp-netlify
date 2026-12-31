@@ -457,3 +457,13 @@ Las notas de crédito aparecen con selección manual de una factura o nota de d�
 El resumen se denomina **candidatos computables** y **total candidato, antes de conciliar** porque todavía no consulta los comprobantes internos de Facturapp. Por tanto, no detecta duplicados ya guardados ni debe utilizarse como saldo definitivo.
 
 **No hay persistencia:** el archivo y las asociaciones viven únicamente en el estado de la pantalla. No se inserta nada en Supabase ni se altera el historial de ingresos. Todavía falta conectar una lectura segura de comprobantes internos para la conciliación real y, más adelante, diseñar un guardado explícito con confirmación del usuario.
+
+## Conciliación de solo lectura con el historial del emisor
+
+La vista previa consulta `listar_facturas(emisorId)` únicamente después de seleccionar y leer un XLSX. La consulta queda limitada al emisor seleccionado; no envía las filas importadas al backend ni escribe ingresos.
+
+El adaptador interno reconoce únicamente códigos 11/12/13 o etiquetas explícitas de comprobantes C, fecha ISO `AAAA-MM-DD`, punto de venta, número e importe numéricos positivos. Solo el estado exacto `emitida` se considera emisión confirmada; `pendiente_verificacion` sigue pendiente y cualquier otro estado queda como no confirmado.
+
+La conciliación solo habilita la clasificación `nuevo` cuando pudo interpretar íntegramente el historial devuelto. Si falla la consulta o aparece un registro interno con campos/tipo no reconocidos, las filas sin coincidencia pasan a revisión: no se presentan como nuevas ni se suman al total. Esto evita duplicar ingresos por una adaptación parcial.
+
+Las notas de crédito siguen limitadas a asociarse con facturas/ND presentes en el mismo XLSX. La asociación con comprobantes internos todavía no está implementada. No hay persistencia ni modificación del historial.
