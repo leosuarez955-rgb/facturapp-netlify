@@ -99,6 +99,32 @@ describe("adaptarFacturasInternas", () => {
     expect(result.completa).toBe(false);
   });
 
+  it("no adapta importes internos con precisión insegura o más de dos decimales", () => {
+    const result = adaptarFacturasInternas([
+      { ...base, importe_total: "90071992547409.91" },
+      { ...base, numero_comprobante: 26, importe_total: "100.123" },
+    ], "20123456789");
+    expect(result.comprobantes).toEqual([]);
+    expect(result.completa).toBe(false);
+  });
+
+  it("reconcilia una Nota de Crédito C interna con importe negativo", () => {
+    const notaInterna = adaptarFacturasInternas([
+      { ...base, tipo_operacion: "nota_credito", numero_comprobante: 27 },
+    ], "20123456789");
+    const notaImportada = {
+      claveFiscal: "20123456789|1|13|27",
+      fecha: "2026-12-10",
+      tipoComprobante: 13 as const,
+      importeOriginal: 100000,
+      importeComputable: -100000,
+      estado: "valido" as const,
+      observaciones: [],
+    };
+    const resultado = conciliarComprobantesImportados([notaImportada], notaInterna.comprobantes);
+    expect(resultado[0].resultado).toBe("coincide_facturapp");
+  });
+
   it("no vuelve a computar una Factura C ya confirmada en FacturApp", () => {
     const historial = adaptarFacturasInternas([base], "20123456789");
     const filas = [{
