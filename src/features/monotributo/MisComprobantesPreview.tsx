@@ -33,6 +33,7 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [rangoDesde, setRangoDesde] = useState(rangoRequerido.desde);
   const [rangoHasta, setRangoHasta] = useState(rangoRequerido.hasta);
+  const [confirmoRango, setConfirmoRango] = useState(false);
   const [asociaciones, setAsociaciones] = useState<Record<string, { factura: string; importe: string }>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -58,11 +59,11 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
 
   const cobertura = useMemo(() => preview
     ? evaluarCoberturaMisComprobantes(
-        { desde: rangoDesde, hasta: rangoHasta },
+        confirmoRango ? { desde: rangoDesde, hasta: rangoHasta } : null,
         rangoRequerido,
         preview.movimientos,
       )
-    : null, [preview, rangoDesde, rangoHasta, rangoRequerido.desde, rangoRequerido.hasta]);
+    : null, [preview, rangoDesde, rangoHasta, confirmoRango, rangoRequerido.desde, rangoRequerido.hasta]);
 
   const notas = useMemo(
     () => preview?.movimientos.filter((item) => item.tipoComprobante === 13 && item.claveFiscal) ?? [],
@@ -141,6 +142,7 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
             <label>Desde la descarga<input type="date" value={rangoDesde} onChange={(event) => setRangoDesde(event.target.value)} /></label>
             <label>Hasta la descarga<input type="date" value={rangoHasta} onChange={(event) => setRangoHasta(event.target.value)} /></label>
           </div>
+          <label className="monotributo-import-confirm"><input type="checkbox" checked={confirmoRango} onChange={(event) => setConfirmoRango(event.target.checked)} /> Confirmo que estas fechas son exactamente el período seleccionado al descargar el archivo desde ARCA.</label>
           <div className={cobertura.completa ? "notice success" : "notice error"}>
             <AlertTriangle size={17} />
             <span>
