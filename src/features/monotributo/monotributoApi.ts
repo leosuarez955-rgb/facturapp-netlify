@@ -39,6 +39,7 @@ export type MonotributoData = {
   escalas: MonotributoEscala[];
   movimientosCalculo: MonotributoMovimiento[];
   historialInternoCompleto: boolean;
+  requiereConciliacionManual: boolean;
 };
 
 export async function cargarMonotributo(emisorId: string, cuitEmisor: string): Promise<MonotributoData> {
@@ -80,6 +81,9 @@ export async function cargarMonotributo(emisorId: string, cuitEmisor: string): P
     escalas: (escalasSettled.value.data ?? []) as MonotributoEscala[],
     movimientosCalculo,
     historialInternoCompleto: facturasSettled.status === "fulfilled" && internos.completa,
+    // Do not publish a combined total when manual declarations and internal
+    // invoices coexist: no fiscal link exists yet to rule out double counting.
+    requiereConciliacionManual: ingresos.length > 0 && internos.comprobantes.some((item) => item.estado === "emitida"),
   };
 }
 
