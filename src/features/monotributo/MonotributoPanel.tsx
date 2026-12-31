@@ -23,7 +23,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
   emisorNombre: string;
   cuitEmisor: string;
 }) {
-  const [data, setData] = useState<MonotributoData>({ categoria: null, ingresos: [], escalas: [] });
+  const [data, setData] = useState<MonotributoData>({ categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false });
   const [categoria, setCategoria] = useState("");
   const [fecha, setFecha] = useState(fechaHoy);
   const [importe, setImporte] = useState("");
