@@ -920,6 +920,7 @@ function App() {
             emisorId={emisorId}
             userId={session.user.id}
             emisorNombre={currentEmisor?.razon_social || currentEmisor?.cuit || "Emisor seleccionado"}
+            cuitEmisor={currentEmisor?.cuit || ""}
           />
         )}
         {activeView === "historial" && (
