@@ -58,6 +58,7 @@ describe("leerMisComprobantesXlsx", () => {
     expect(result.cantidadFilas).toBe(2);
     expect(result.fechaDesde).toBe("2026-11-17");
     expect(result.fechaHasta).toBe("2026-11-20");
+    expect(result.rangoObservado).toEqual({ desde: "2026-11-17", hasta: "2026-11-20" });
     expect(result.movimientos.map((item) => item.importeComputable)).toEqual([165000, 450000]);
   });
 
