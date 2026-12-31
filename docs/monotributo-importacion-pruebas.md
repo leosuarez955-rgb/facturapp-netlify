@@ -503,3 +503,12 @@ La regla de seguridad ahora exige importes con hasta dos decimales y centavos re
 **Límite funcional que permanece:** la vista permite asociar una NC a un único comprobante original. El validador puro admite repartirla entre varios, pero la interfaz no lo permite todavía; en esos casos la NC debe quedar pendiente. La asociación con comprobantes internos que no estén incluidos en el XLSX tampoco está implementada.
 
 No se agregó persistencia ni se preparó una migración de importación. Antes de guardar comprobantes importados hay que cerrar la ejecución de pruebas/build, validar con ejemplos reales de ND/NC de ARCA y definir el tratamiento de asociaciones cuyo original no esté dentro del archivo. Producción, Supabase remoto y emisión ARCA permanecen sin cambios.
+### Prueba sintética integrada del flujo completo (30/12/2026)
+
+Se agregó `misComprobantesImportPipeline.test.ts` para verificar en conjunto las funciones puras de cobertura, asociación de NC y conciliación interna. Los escenarios comprueban:
+- Factura C + ND C - NC C asociada: neto candidato de $105.000.
+- Cobertura parcial: la NC permanece pendiente y el candidato no la resta ($120.000).
+- NC superior al importe del original: NC pendiente, sin impacto negativo.
+- Factura ya emitida en FacturApp + ND y NC nuevas: la factura coincidente no se vuelve a sumar y el neto incremental es $5.000.
+
+Estos son fixtures sintéticos con CUIT ficticio; no son resultados de ejecución. El test está agregado al repositorio, pero aún requiere correr la suite localmente.
