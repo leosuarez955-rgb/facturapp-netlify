@@ -444,3 +444,16 @@ Se agregó `evaluarCoberturaMisComprobantes`, que compara el rango declarado por
 Un archivo sin comprobantes puede tener cobertura completa si el usuario declara un rango completo; esto permite distinguir un mes sin ventas de un archivo que no incluyó ese mes. Si no se declara el período descargado, la cobertura queda incompleta aunque las fechas observadas parezcan coincidir.
 
 El resultado de esta función deberá alimentar el parámetro `coberturaCompleta` del validador de notas de crédito. La interfaz para informar el rango todavía no está conectada.
+
+
+### Vista previa local integrada en Mi Monotributo
+
+Se incorporó el componente `MisComprobantesPreview` dentro del panel del emisor seleccionado. Permite elegir un XLSX, procesarlo en el navegador y revisar filas, estados, importes y observaciones. El CUIT del título se compara con el CUIT del emisor activo.
+
+La interfaz solicita confirmar expresamente el rango seleccionado en ARCA. Las fechas observadas de los comprobantes se muestran por separado y nunca completan automáticamente esa confirmación. La cobertura se compara con la ventana móvil requerida por el panel.
+
+Las notas de crédito aparecen con selección manual de una factura o nota de débito original y un importe aplicado. Esta primera interfaz permite una asociación por nota; las NC que necesiten distribuirse entre varios originales permanecen pendientes y requieren revisión fuera de la vista actual. La validación controla fechas, emisor, importe total de la NC y límite acumulado de créditos sobre cada factura.
+
+El resumen se denomina **candidatos computables** y **total candidato, antes de conciliar** porque todavía no consulta los comprobantes internos de Facturapp. Por tanto, no detecta duplicados ya guardados ni debe utilizarse como saldo definitivo.
+
+**No hay persistencia:** el archivo y las asociaciones viven únicamente en el estado de la pantalla. No se inserta nada en Supabase ni se altera el historial de ingresos. Todavía falta conectar una lectura segura de comprobantes internos para la conciliación real y, más adelante, diseñar un guardado explícito con confirmación del usuario.
