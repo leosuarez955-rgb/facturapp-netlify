@@ -51,7 +51,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
     setSavingCategory(false);
     setSavingIncome(false);
     if (!emisorId) {
-      setData({ categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false });
+      setData(EMPTY_DATA);
       setCategoria("");
       setLoading(false);
       return () => { active = false; };
