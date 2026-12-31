@@ -278,7 +278,7 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
             <div><span>Para revisar</span><strong>{resumen.pendientes}</strong></div>
             <div><span>Conflictos</span><strong>{resumen.conflictos}</strong></div>
             <div><span>Duplicados</span><strong>{resumen.duplicados}</strong></div>
-            <div className="monotributo-import-total"><span>Total de comprobantes nuevos conciliados</span><strong>{formatearARS(resumen.total)}</strong></div>
+            <div className="monotributo-import-total"><span>Neto de comprobantes nuevos del archivo</span><strong>{formatearARS(resumen.total)}</strong></div>
           </div>
           <div className="monotributo-import-rows">
             {conciliacion.map((fila, index) => (
@@ -293,7 +293,7 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
             ))}
           </div>
           <div className="notice"><AlertTriangle size={17} /><span>{conciliacionDisponible
-            ? "La conciliación compara identidades, fechas, tipos e importes con el historial de este emisor. Las coincidencias confirmadas no se cuentan como ingresos nuevos. Las notas de crédito solo pueden asociarse a originales incluidos en el XLSX. Esta vista no registra ingresos ni modifica el historial."
+            ? "La conciliación compara identidades, fechas, tipos e importes con el historial de este emisor. Las coincidencias confirmadas no se vuelven a importar. Este neto solo representa las filas nuevas del XLSX: todavía no incluye las facturas internas en el acumulado del motor y puede superponerse con ingresos cargados manualmente. Las notas de crédito solo pueden asociarse a originales incluidos en el XLSX. Esta vista no registra ingresos ni modifica el historial."
             : "El historial interno no pudo consultarse o contiene registros que no se pudieron interpretar de forma segura. Los comprobantes sin coincidencia quedan para revisión y no se clasifican como nuevos. Esta vista no registra ingresos ni modifica el historial."} No uses el total como resultado fiscal definitivo.</span></div>
         </>
       )}
