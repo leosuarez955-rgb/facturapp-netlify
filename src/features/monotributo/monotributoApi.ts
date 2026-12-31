@@ -1,4 +1,6 @@
 import { supabase } from "../../lib/supabase";
+import { listarFacturas } from "../../lib/chat";
+import { adaptarFacturasInternas } from "./misComprobantesInternalAdapter";
 
 export type MonotributoIngreso = {
   id: string;
@@ -25,14 +27,22 @@ function normalizarErrorMonotributo(error: { code?: string; message?: string }):
   return new Error(error.message || "No se pudo acceder a los datos de Mi Monotributo.");
 }
 
+export type MonotributoMovimiento = {
+  fecha: string;
+  importe_computable: number | string;
+  estado: "valido" | "pendiente_revision" | "conflicto";
+};
+
 export type MonotributoData = {
   categoria: string | null;
   ingresos: MonotributoIngreso[];
   escalas: MonotributoEscala[];
+  movimientosCalculo: MonotributoMovimiento[];
+  historialInternoCompleto: boolean;
 };
 
-export async function cargarMonotributo(emisorId: string): Promise<MonotributoData> {
-  const [configResult, ingresosResult, escalasResult] = await Promise.all([
+export async function cargarMonotributo(emisorId: string, cuitEmisor: string): Promise<MonotributoData> {
+  const [configResult, ingresosResult, escalasResult, facturasResult] = await Promise.allSettled([
     supabase.from("monotributo_configuracion").select("categoria").eq("emisor_id", emisorId).maybeSingle(),
     supabase.from("monotributo_ingresos")
       .select("id,emisor_id,fecha,importe_computable,descripcion,origen,created_at")
@@ -42,16 +52,34 @@ export async function cargarMonotributo(emisorId: string): Promise<MonotributoDa
       .select("categoria,tope_ingresos,vigencia_desde,vigencia_hasta,estado")
       .eq("estado", "activa")
       .order("vigencia_desde", { ascending: false }),
+    listarFacturas(emisorId),
   ]);
 
-  if (configResult.error) throw normalizarErrorMonotributo(configResult.error);
-  if (ingresosResult.error) throw normalizarErrorMonotributo(ingresosResult.error);
-  if (escalasResult.error) throw normalizarErrorMonotributo(escalasResult.error);
+  const [configSettled, ingresosSettled, escalasSettled, facturasSettled] = [configResult, ingresosResult, escalasResult, facturasResult];
+  if (configSettled.status === "rejected") throw configSettled.reason;
+  if (ingresosSettled.status === "rejected") throw ingresosSettled.reason;
+  if (escalasSettled.status === "rejected") throw escalasSettled.reason;
+  if (configSettled.value.error) throw normalizarErrorMonotributo(configSettled.value.error);
+  if (ingresosSettled.value.error) throw normalizarErrorMonotributo(ingresosSettled.value.error);
+  if (escalasSettled.value.error) throw normalizarErrorMonotributo(escalasSettled.value.error);
+
+  const ingresos = (ingresosSettled.value.data ?? []) as MonotributoIngreso[];
+  const internos = facturasSettled.status === "fulfilled"
+    ? adaptarFacturasInternas(facturasSettled.value, cuitEmisor)
+    : { comprobantes: [], completa: false };
+  const movimientosCalculo: MonotributoMovimiento[] = [
+    ...ingresos.map((item) => ({ fecha: item.fecha, importe_computable: item.importe_computable, estado: "valido" as const })),
+    ...internos.comprobantes
+      .filter((item) => item.estado === "emitida")
+      .map((item) => ({ fecha: item.fecha, importe_computable: item.importeComputable, estado: "valido" as const })),
+  ];
 
   return {
-    categoria: configResult.data?.categoria ?? null,
-    ingresos: (ingresosResult.data ?? []) as MonotributoIngreso[],
-    escalas: (escalasResult.data ?? []) as MonotributoEscala[],
+    categoria: configSettled.value.data?.categoria ?? null,
+    ingresos,
+    escalas: (escalasSettled.value.data ?? []) as MonotributoEscala[],
+    movimientosCalculo,
+    historialInternoCompleto: facturasSettled.status === "fulfilled" && internos.completa,
   };
 }
 
