@@ -23,7 +23,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
   emisorNombre: string;
   cuitEmisor: string;
 }) {
-  const [data, setData] = useState<MonotributoData>({ categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false });
+  const [data, setData] = useState<MonotributoData>({ categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false, requiereConciliacionManual: false });
   const [categoria, setCategoria] = useState("");
   const [fecha, setFecha] = useState(fechaHoy);
   const [importe, setImporte] = useState("");
@@ -155,6 +155,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
           {error && <div className="notice error"><CircleAlert size={17} /><span>{error}</span></div>}
           {message && <div className="notice success"><CheckCircle2 size={17} /><span>{message}</span></div>}
           {!data.historialInternoCompleto && <div className="notice"><CircleAlert size={17} /><span>No se pudo verificar por completo el historial de comprobantes internos. El acumulado se oculta para evitar mostrar un total incompleto. Actualizá los datos o revisá la conexión.</span></div>}
+          {data.requiereConciliacionManual && <div className="notice"><CircleAlert size={17} /><span>Hay ingresos manuales y comprobantes internos. Antes de consolidarlos hay que vincular las operaciones que representan la misma venta para evitar duplicaciones. Por ahora no se muestra un total combinado.</span></div>}}
 
           <section className="monotributo-category">
             <div>
@@ -175,8 +176,8 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
 
           <div className="notice"><CalendarDays size={17} /><span><strong>Próxima recategorización: fecha nominal {fechaRecategorizacion}.</strong> {mensajeRecategorizacion} Período cerrado de referencia: {fechaCorta(periodoRecat.desde)} al {fechaCorta(periodoRecat.hasta)}. ARCA puede prorrogar el vencimiento. La evaluación también requiere los demás parámetros legales; Facturapp no presenta el trámite.</span></div>
 
-          {!data.historialInternoCompleto ? (
-            <div className="notice"><CircleAlert size={17} /><span>El cálculo consolidado no está disponible hasta verificar todo el historial interno del emisor.</span></div>
+          {!data.historialInternoCompleto || data.requiereConciliacionManual ? (
+            <div className="notice"><CircleAlert size={17} /><span>El cálculo consolidado no está disponible hasta verificar todo el historial y resolver posibles duplicaciones entre ingresos manuales y comprobantes internos.</span></div>
           ) : resumen.tope === null ? (
             <div className="notice"><CircleAlert size={17} /><span>Elegí y guardá la categoría para calcular el tope correspondiente.</span></div>
           ) : (
