@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, FileSpreadsheet, LoaderCircle, Upload } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, LoaderCircle, Plus, Trash2, Upload } from "lucide-react";
 import { leerMisComprobantesXlsx } from "./misComprobantesXlsx";
 import type { MisComprobantesNormalizado } from "./misComprobantesNormalization";
 import { evaluarCoberturaMisComprobantes } from "./misComprobantesCoverage";
@@ -15,6 +15,8 @@ type Props = {
   cuitEmisor: string;
   rangoRequerido: { desde: string; hasta: string };
 };
+
+type SeleccionAsociacion = { factura: string; importe: string };
 
 type PreviewData = {
   nombreArchivo: string;
@@ -40,7 +42,7 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
   const [rangoDesde, setRangoDesde] = useState(rangoRequerido.desde);
   const [rangoHasta, setRangoHasta] = useState(rangoRequerido.hasta);
   const [confirmoRango, setConfirmoRango] = useState(false);
-  const [asociaciones, setAsociaciones] = useState<Record<string, { factura: string; importe: string }>>({});
+  const [asociaciones, setAsociaciones] = useState<Record<string, SeleccionAsociacion[]>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [advertencia, setAdvertencia] = useState("");
@@ -105,15 +107,21 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
   const movimientosValidados = useMemo(() => {
     if (!preview || !cobertura) return [];
     const asignaciones: AsociacionNotaCredito[] = notas.flatMap((nota) => {
-      const seleccion = nota.claveFiscal ? asociaciones[nota.claveFiscal] : undefined;
-      if (!nota.claveFiscal || !seleccion?.factura || !seleccion.importe) return [];
-      const importe = Number(seleccion.importe.replace(",", "."));
-      if (!Number.isFinite(importe) || importe <= 0) return [];
-      return [{
-        claveNotaCredito: nota.claveFiscal,
-        claveComprobanteOriginal: seleccion.factura,
-        importeAplicadoCentavos: aCentavos(importe),
+      if (!nota.claveFiscal) return [];
+      const selecciones = asociaciones[nota.claveFiscal] ?? [{
+        factura: "",
+        importe: String(Math.abs(nota.importeOriginal ?? 0)),
       }];
+      return selecciones.flatMap((seleccion) => {
+        if (!seleccion.factura || !seleccion.importe) return [];
+        const importe = Number(seleccion.importe.replace(",", "."));
+        if (!Number.isFinite(importe) || importe <= 0) return [];
+        return [{
+          claveNotaCredito: nota.claveFiscal!,
+          claveComprobanteOriginal: seleccion.factura,
+          importeAplicadoCentavos: aCentavos(importe),
+        }];
+      });
     });
     return validarAsociacionesNotasCredito(preview.movimientos, asignaciones, cobertura.completa);
   }, [preview, cobertura, notas, asociaciones]);
@@ -194,40 +202,74 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
           {notas.length > 0 && (
             <div className="monotributo-import-credit-notes">
               <strong>Asociar notas de crédito</strong>
-              <p>Elegí la factura o nota de débito original y el importe de esta nota aplicado a ese comprobante. Por ahora, cada nota se puede asociar a un único original desde esta vista.</p>
-              {notas.map((nota) => (
-                <div className="monotributo-import-credit-row" key={nota.claveFiscal}>
-                  <div><strong>NC · {nota.claveFiscal?.split("|").slice(-1)[0]}</strong><small>{nota.fecha ? fechaCorta(nota.fecha) : "Fecha inválida"} · {formatearARS(Math.abs(nota.importeOriginal ?? 0))}</small></div>
-                  <label>Comprobante original
-                    <select
-                      value={asociaciones[nota.claveFiscal!]?.factura ?? ""}
-                      onChange={(event) => setAsociaciones((current) => ({
+              <p>Podés distribuir cada nota entre una o más facturas o notas de débito originales. La suma de los importes asignados debe coincidir con el total de la NC.</p>
+              {notas.map((nota) => {
+                const clave = nota.claveFiscal!;
+                const asignacionesNota = asociaciones[clave] ?? [{
+                  factura: "",
+                  importe: String(Math.abs(nota.importeOriginal ?? 0)),
+                }];
+                return (
+                  <div className="monotributo-import-credit-row" key={clave}>
+                    <div><strong>NC · {clave.split("|").slice(-1)[0]}</strong><small>{nota.fecha ? fechaCorta(nota.fecha) : "Fecha inválida"} · {formatearARS(Math.abs(nota.importeOriginal ?? 0))}</small></div>
+                    {asignacionesNota.map((seleccion, index) => (
+                      <div className="monotributo-import-credit-allocation" key={index}>
+                        <label>Comprobante original
+                          <select
+                            value={seleccion.factura}
+                            onChange={(event) => setAsociaciones((current) => {
+                              const filas = [...(current[clave] ?? asignacionesNota)];
+                              filas[index] = { ...filas[index], factura: event.target.value };
+                              return { ...current, [clave]: filas };
+                            })}
+                          >
+                            <option value="">Seleccionar factura o ND</option>
+                            {facturas.map((factura) => (
+                              <option key={factura.claveFiscal} value={factura.claveFiscal ?? ""}>
+                                {factura.tipoComprobante === 11 ? "Factura" : "ND"} · {factura.claveFiscal?.split("|").slice(-1)[0]} · {formatearARS(factura.importeComputable ?? 0)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>Importe aplicado
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={seleccion.importe}
+                            onChange={(event) => setAsociaciones((current) => {
+                              const filas = [...(current[clave] ?? asignacionesNota)];
+                              filas[index] = { ...filas[index], importe: event.target.value };
+                              return { ...current, [clave]: filas };
+                            })}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="monotributo-import-credit-remove"
+                          disabled={asignacionesNota.length === 1}
+                          onClick={() => setAsociaciones((current) => ({
+                            ...current,
+                            [clave]: (current[clave] ?? asignacionesNota).filter((_, fila) => fila !== index),
+                          }))}
+                        >
+                          <Trash2 size={14} /> Quitar
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="monotributo-import-credit-add"
+                      onClick={() => setAsociaciones((current) => ({
                         ...current,
-                        [nota.claveFiscal!]: { factura: event.target.value, importe: current[nota.claveFiscal!]?.importe ?? String(Math.abs(nota.importeOriginal ?? 0)) },
+                        [clave]: [...(current[clave] ?? asignacionesNota), { factura: "", importe: "" }],
                       }))}
                     >
-                      <option value="">Seleccionar factura o ND</option>
-                      {facturas.map((factura) => (
-                        <option key={factura.claveFiscal} value={factura.claveFiscal ?? ""}>
-                          {factura.tipoComprobante === 11 ? "Factura" : "ND"} · {factura.claveFiscal?.split("|").slice(-1)[0]} · {formatearARS(factura.importeComputable ?? 0)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>Importe aplicado
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={asociaciones[nota.claveFiscal!]?.importe ?? String(Math.abs(nota.importeOriginal ?? 0))}
-                      onChange={(event) => setAsociaciones((current) => ({
-                        ...current,
-                        [nota.claveFiscal!]: { factura: current[nota.claveFiscal!]?.factura ?? "", importe: event.target.value },
-                      }))}
-                    />
-                  </label>
-                </div>
-              ))}
+                      <Plus size={14} /> Agregar comprobante original
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
 
