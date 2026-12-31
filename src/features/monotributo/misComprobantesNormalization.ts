@@ -62,6 +62,8 @@ export function normalizarFilaMisComprobantes(
   if (!Number.isFinite(fila.importeTotal) || fila.importeTotal === 0) observaciones.push("El importe total es inválido o igual a cero.");
   else if (Math.abs(fila.importeTotal * 100 - Math.round(fila.importeTotal * 100)) > 1e-7) {
     observaciones.push("El importe tiene más de dos decimales y requiere revisión.");
+  } else if (!Number.isSafeInteger(Math.round(fila.importeTotal * 100))) {
+    observaciones.push("El importe excede el rango de precisión segura y requiere revisión.");
   }
   if ((tipo === 11 || tipo === 12) && fila.importeTotal < 0) {
     observaciones.push("Factura o nota de débito con importe de origen negativo; requiere revisión.");
