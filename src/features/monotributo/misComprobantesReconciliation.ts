@@ -13,7 +13,8 @@ export type ResultadoConciliacion =
   | "duplicado_en_archivo"
   | "coincide_facturapp"
   | "pendiente_facturapp"
-  | "conflicto";
+  | "conflicto"
+  | "pendiente_revision";
 
 export type FilaConciliada = {
   movimiento: MisComprobantesNormalizado;
@@ -78,7 +79,9 @@ export function conciliarComprobantesImportados(
   return movimientos.map((movimiento) => {
     const observaciones = [...movimiento.observaciones];
     if (!esComputable(movimiento)) {
-      return { movimiento, resultado: "conflicto", observaciones };
+      const repetida = movimiento.claveFiscal !== null &&
+        (grupos.get(movimiento.claveFiscal)?.length ?? 0) > 1;
+      return { movimiento, resultado: repetida ? "conflicto" : "pendiente_revision", observaciones };
     }
 
     const grupo = grupos.get(movimiento.claveFiscal) ?? [];
