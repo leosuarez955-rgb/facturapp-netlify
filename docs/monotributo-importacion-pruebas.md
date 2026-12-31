@@ -452,7 +452,7 @@ Se incorporó el componente `MisComprobantesPreview` dentro del panel del emisor
 
 La interfaz solicita confirmar expresamente el rango seleccionado en ARCA. Las fechas observadas de los comprobantes se muestran por separado y nunca completan automáticamente esa confirmación. La cobertura se compara con la ventana móvil requerida por el panel.
 
-Las notas de crédito aparecen con selección manual de una factura o nota de débito original y un importe aplicado. Esta primera interfaz permite una asociación por nota; las NC que necesiten distribuirse entre varios originales permanecen pendientes y requieren revisión fuera de la vista actual. La validación controla fechas, emisor, importe total de la NC y límite acumulado de créditos sobre cada factura.
+Las notas de crédito aparecen con selección manual de una o más facturas o notas de débito originales y un importe aplicado a cada una. La suma de las asignaciones debe coincidir con el total de la NC. La validación controla fechas, emisor, importe total de la NC y límite acumulado de créditos sobre cada factura.
 
 El resumen se denomina **candidatos computables** y **total candidato, antes de conciliar** porque todavía no consulta los comprobantes internos de Facturapp. Por tanto, no detecta duplicados ya guardados ni debe utilizarse como saldo definitivo.
 
@@ -500,7 +500,7 @@ La regla de seguridad ahora exige importes con hasta dos decimales y centavos re
 
 **Estado de validación:** las pruebas nuevas están incorporadas como código, pero no se ejecutaron localmente. No hay un resultado de npm test ni de npm run build para esta revisión. No se disparó CI del frontend. El workflow de backend de la modificación anterior sí había terminado correctamente según el registro consultado, pero no se desplegó esa rama.
 
-**Límite funcional que permanece:** la vista permite asociar una NC a un único comprobante original. El validador puro admite repartirla entre varios, pero la interfaz no lo permite todavía; en esos casos la NC debe quedar pendiente. La asociación con comprobantes internos que no estén incluidos en el XLSX tampoco está implementada.
+**Límite funcional que permanece:** la vista permite distribuir una NC entre varios comprobantes originales, pero solo cuando todos están incluidos en el mismo XLSX. La asociación con comprobantes internos que no estén incluidos en el archivo todavía no está implementada.
 
 No se agregó persistencia ni se preparó una migración de importación. Antes de guardar comprobantes importados hay que cerrar la ejecución de pruebas/build, validar con ejemplos reales de ND/NC de ARCA y definir el tratamiento de asociaciones cuyo original no esté dentro del archivo. Producción, Supabase remoto y emisión ARCA permanecen sin cambios.
 ### Prueba sintética integrada del flujo completo (30/12/2026)
