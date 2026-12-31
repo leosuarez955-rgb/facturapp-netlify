@@ -230,7 +230,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
             </>
           )}
 
-          <MisComprobantesPreview cuitEmisor={cuitEmisor.replace(/\\D/g, "")} rangoRequerido={periodoMargenActual} />
+          <MisComprobantesPreview cuitEmisor={cuitEmisor.replace(/\D/g, "")} rangoRequerido={periodoMargenActual} />
 
           <section className="monotributo-income-section">
             <div className="monotributo-section-title">
