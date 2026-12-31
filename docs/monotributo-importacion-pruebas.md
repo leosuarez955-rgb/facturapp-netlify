@@ -515,3 +515,12 @@ Estos son fixtures sintéticos con CUIT ficticio; no son resultados de ejecució
 ### Condición para una futura confirmación y guardado
 
 La conciliación de la vista previa es una fotografía de solo lectura y puede quedar desactualizada si se emite otro comprobante en otra pestaña mientras el usuario revisa el archivo. Por eso, una futura acción de guardar no debe confiar en los resultados calculados por el navegador: el servidor tendrá que volver a consultar el historial del emisor, normalizar y validar el lote, y resolver duplicados/conflictos dentro de una operación protegida por restricciones de unicidad. La vista previa nunca será autorización suficiente para persistir movimientos.
+### Corrección de alcance: coincidencias internas y acumulado del motor (30/12/2026)
+
+Una revisión de `MonotributoPanel.tsx` y `cargarMonotributo` detectó que el motor actualmente recibe solo `monotributo_ingresos` (cargas manuales). Todavía no incorpora `facturas_emitidas`. Por lo tanto, una fila XLSX que coincide con una factura interna debe omitirse del lote importado para no crear una segunda copia, pero esa factura no está todavía representada en el acumulado actual. La conciliación de la vista previa no equivale a integración de todas las fuentes.
+
+Se corrigió el texto de la vista: el total se identifica como neto de comprobantes nuevos del archivo y se advierte que no incluye las facturas internas en el acumulado del motor ni resuelve superposiciones con ingresos manuales. No debe presentarse como total fiscal ni como acumulado completo.
+
+El test integrado cuyo resultado incremental es $5.000 verifica únicamente el neto de filas nuevas del XLSX después de excluir la factura coincidente. No demuestra que el motor consolidado ya sume los $100.000 de la factura interna. Antes de habilitar importación persistente hay que conectar los comprobantes internos confirmados al motor y definir la conciliación explícita con ingresos manuales para evitar tanto omisiones como doble cómputo.
+
+El diseño propuesto se documentó en `docs/monotributo-persistencia-importados.md`. No se creó una migración ni se modificó la persistencia.
