@@ -1836,6 +1836,11 @@ select {
 .monotributo-import-credit-row { align-items: end; flex-wrap: wrap; padding: 10px; border: 1px solid var(--border, #d8dee8); border-radius: 10px; }
 .monotributo-import-credit-row > div { flex: 1 1 100%; }
 .monotributo-import-credit-row label { flex: 1 1 180px; }
+.monotributo-import-credit-allocation { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; width: 100%; }
+.monotributo-import-credit-allocation label { flex: 1 1 180px; }
+.monotributo-import-credit-add,
+.monotributo-import-credit-remove { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; color: inherit; background: var(--surface, #fff); font: inherit; font-size: 12px; cursor: pointer; }
+.monotributo-import-credit-remove:disabled { opacity: .45; cursor: not-allowed; }
 .monotributo-import-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .monotributo-import-summary > div { display: grid; gap: 4px; padding: 10px; border-radius: 9px; background: var(--subtle, #f1f5f9); }
 .monotributo-import-summary span { font-size: 11px; color: var(--muted, #64748b); }
