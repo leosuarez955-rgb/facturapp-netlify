@@ -8,6 +8,7 @@ import {
   registrarIngresoMonotributo,
 } from "./monotributoApi";
 import type { MonotributoData } from "./monotributoApi";
+import { MisComprobantesPreview } from "./MisComprobantesPreview";
 
 const CATEGORIAS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
 
@@ -16,10 +17,11 @@ function fechaHoy(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
+export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }: {
   emisorId: string;
   userId: string;
   emisorNombre: string;
+  cuitEmisor: string;
 }) {
   const [data, setData] = useState<MonotributoData>({ categoria: null, ingresos: [], escalas: [] });
   const [categoria, setCategoria] = useState("");
@@ -227,6 +229,8 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
               </section>
             </>
           )}
+
+          <MisComprobantesPreview cuitEmisor={cuitEmisor.replace(/\\D/g, "")} rangoRequerido={periodoMargenActual} />
 
           <section className="monotributo-income-section">
             <div className="monotributo-section-title">
