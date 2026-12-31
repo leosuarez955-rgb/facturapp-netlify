@@ -160,7 +160,7 @@ export function validarAsociacionesNotasCredito(
     if (fallas.length > 0) return agregarObservacion(movimiento, [...new Set(fallas)].join(" "));
     return {
       ...movimiento,
-      estado: "valido",
+      estado: "valido" as const,
       importeComputable: -Math.abs(movimiento.importeOriginal ?? 0),
       observaciones: movimiento.observaciones.filter((item) => item !== OBSERVACION_ASOCIACION),
     };
