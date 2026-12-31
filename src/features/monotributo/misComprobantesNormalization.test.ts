@@ -68,6 +68,16 @@ describe("normalizarFilaMisComprobantes", () => {
     expect(result.observaciones).toContain("El importe tiene más de dos decimales y requiere revisión.");
   });
 
+  it("rechaza importes que exceden la precisión segura en centavos", () => {
+    const result = normalizarFilaMisComprobantes({
+      ...base,
+      importeTotal: Number.MAX_SAFE_INTEGER,
+    }, hoy);
+    expect(result.estado).toBe("pendiente_revision");
+    expect(result.importeComputable).toBeNull();
+    expect(result.observaciones).toContain("El importe excede el rango de precisión segura y requiere revisión.");
+  });
+
   it("rechaza fechas imposibles, futuras e identidades incompletas", () => {
     const fechaImposible = normalizarFilaMisComprobantes({ ...base, fecha: "31/02/2026" }, hoy);
     const fechaFutura = normalizarFilaMisComprobantes({ ...base, fecha: "31/12/2026" }, hoy);
