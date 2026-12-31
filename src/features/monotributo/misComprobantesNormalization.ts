@@ -75,8 +75,11 @@ export function normalizarFilaMisComprobantes(
     fila.numeroDesde === fila.numeroHasta;
 
   const importeOriginal = Number.isFinite(fila.importeTotal) ? fila.importeTotal : null;
+  // A credit note must not reduce the income total until its original invoice(s)
+  // and the cumulative credited amount have been checked in the preview.
+  if (tipo === 13) observaciones.push("Nota de crédito pendiente: requiere asociar el comprobante original y validar el importe acumulado.");
   const importeComputable = observaciones.length === 0 && tipo !== null
-    ? (tipo === 13 ? -Math.abs(fila.importeTotal) : Math.abs(fila.importeTotal))
+    ? Math.abs(fila.importeTotal)
     : null;
 
   return {
