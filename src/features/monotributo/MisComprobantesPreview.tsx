@@ -118,14 +118,25 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
     return validarAsociacionesNotasCredito(preview.movimientos, asignaciones, cobertura.completa);
   }, [preview, cobertura, notas, asociaciones]);
 
-  const internos = useMemo(
-    () => preview ? adaptarFacturasInternas(preview.facturasInternas, cuitEmisor) : [],
+  const adaptacionInterna = useMemo(
+    () => preview
+      ? adaptarFacturasInternas(preview.facturasInternas, cuitEmisor)
+      : { comprobantes: [], completa: false },
     [preview, cuitEmisor],
   );
-  const conciliacion = useMemo(
-    () => preview ? conciliarComprobantesImportados(movimientosValidados, internos) : [],
-    [preview, movimientosValidados, internos],
-  );
+  const conciliacionDisponible = Boolean(preview?.conciliacionDisponible && adaptacionInterna.completa);
+  const conciliacion = useMemo(() => {
+    if (!preview) return [];
+    const filas = conciliarComprobantesImportados(movimientosValidados, adaptacionInterna.comprobantes);
+    if (conciliacionDisponible) return filas;
+    return filas.map((fila) => fila.resultado === "nuevo"
+      ? {
+          ...fila,
+          resultado: "pendiente_revision" as const,
+          observaciones: [...fila.observaciones, "No se pudo verificar íntegramente el historial interno de este emisor; no se clasifica como nuevo."],
+        }
+      : fila);
+  }, [preview, movimientosValidados, adaptacionInterna, conciliacionDisponible]);
 
   const resumen = useMemo(() => {
     const nuevos = conciliacion.filter((fila) => fila.resultado === "nuevo" && fila.movimiento.estado === "valido");
