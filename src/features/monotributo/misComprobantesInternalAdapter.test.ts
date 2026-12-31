@@ -34,6 +34,7 @@ describe("adaptarFacturasInternas", () => {
     ], "20123456789");
     expect(result.completa).toBe(true);
     expect(result.comprobantes.map((item) => item.tipoComprobante)).toEqual([12, 13]);
+    expect(result.comprobantes.map((item) => item.importeComputable)).toEqual([100000, -100000]);
   });
 
   it("mantiene compatibilidad con códigos ARCA y etiquetas explícitas", () => {
