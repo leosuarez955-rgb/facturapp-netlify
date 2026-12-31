@@ -7,7 +7,7 @@
 
 - El cálculo contra el tope de la categoría K todavía no está implementado; el margen mostrado usa el tope de la categoría seleccionada y no determina por sí solo una exclusión.
 - El vencimiento del día 5 puede ser prorrogado por ARCA.
-- `periodoRecategorizacion` todavía no se muestra en pantalla.
+- El panel muestra el período cerrado de referencia y la fecha nominal del próximo vencimiento; ARCA puede prorrogar esa fecha.
 - El gráfico mensual puede no sumar igual que el margen: el margen puede incluir días de un decimotercer mes.
 - La importación sigue sin persistencia.
 
