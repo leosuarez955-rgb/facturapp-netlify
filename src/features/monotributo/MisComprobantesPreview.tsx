@@ -6,8 +6,12 @@ import { evaluarCoberturaMisComprobantes } from "./misComprobantesCoverage";
 import { validarAsociacionesNotasCredito, type AsociacionNotaCredito } from "./misComprobantesCreditNotes";
 import { conciliarComprobantesImportados } from "./misComprobantesReconciliation";
 import { formatearARS } from "./monotributoCalculations";
+import { listarFacturas } from "../../lib/chat";
+import type { FacturaEmitida } from "../../lib/chat";
+import { adaptarFacturasInternas } from "./misComprobantesInternalAdapter";
 
 type Props = {
+  emisorId: string;
   cuitEmisor: string;
   rangoRequerido: { desde: string; hasta: string };
 };
@@ -15,6 +19,8 @@ type Props = {
 type PreviewData = {
   nombreArchivo: string;
   movimientos: MisComprobantesNormalizado[];
+  facturasInternas: FacturaEmitida[];
+  conciliacionDisponible: boolean;
 };
 
 function fechaCorta(value: string): string {
@@ -29,7 +35,7 @@ function aCentavos(value: number): number {
  * Local-only preview. This component deliberately has no database or network
  * integration and never writes imported rows into the user's income history.
  */
-export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
+export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }: Props) {
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [rangoDesde, setRangoDesde] = useState(rangoRequerido.desde);
   const [rangoHasta, setRangoHasta] = useState(rangoRequerido.hasta);
@@ -48,8 +54,26 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
     setAsociaciones({});
     try {
       const result = await leerMisComprobantesXlsx(file, cuitEmisor);
-      setPreview({ nombreArchivo: file.name, movimientos: result.movimientos });
-      setAdvertencia(result.cantidadFilas === 0 ? "El archivo no contiene comprobantes. Confirmá que el período declarado sea correcto." : "");
+      let facturasInternas: FacturaEmitida[] = [];
+      let conciliacionDisponible = false;
+      let avisoConciliacion = "";
+      try {
+        if (!emisorId) throw new Error("No hay un emisor seleccionado.");
+        facturasInternas = await listarFacturas(emisorId);
+        conciliacionDisponible = true;
+      } catch {
+        avisoConciliacion = "No se pudo consultar el historial de Facturapp. La conciliación interna queda sin verificar.";
+      }
+      setPreview({
+        nombreArchivo: file.name,
+        movimientos: result.movimientos,
+        facturasInternas,
+        conciliacionDisponible,
+      });
+      setAdvertencia([
+        result.cantidadFilas === 0 ? "El archivo no contiene comprobantes. Confirmá que el período declarado sea correcto." : "",
+        avisoConciliacion,
+      ].filter(Boolean).join(" "));
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo leer el archivo XLSX.");
     } finally {
@@ -94,9 +118,13 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
     return validarAsociacionesNotasCredito(preview.movimientos, asignaciones, cobertura.completa);
   }, [preview, cobertura, notas, asociaciones]);
 
+  const internos = useMemo(
+    () => preview ? adaptarFacturasInternas(preview.facturasInternas, cuitEmisor) : [],
+    [preview, cuitEmisor],
+  );
   const conciliacion = useMemo(
-    () => preview ? conciliarComprobantesImportados(movimientosValidados) : [],
-    [preview, movimientosValidados],
+    () => preview ? conciliarComprobantesImportados(movimientosValidados, internos) : [],
+    [preview, movimientosValidados, internos],
   );
 
   const resumen = useMemo(() => {
@@ -211,7 +239,9 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
               </article>
             ))}
           </div>
-          <div className="notice"><AlertTriangle size={17} /><span>La conciliación con comprobantes ya guardados en Facturapp todavía no está conectada. Esta vista no registra ingresos ni modifica el historial. No uses el total como resultado fiscal definitivo.</span></div>
+          <div className="notice"><AlertTriangle size={17} /><span>{preview.conciliacionDisponible
+            ? "La conciliación compara identidades, fechas, tipos e importes con el historial de este emisor. Las coincidencias confirmadas no se cuentan como ingresos nuevos. Las notas de crédito solo pueden asociarse a originales incluidos en el XLSX. Esta vista no registra ingresos ni modifica el historial."
+            : "No se pudo consultar el historial interno; los candidatos no están conciliados contra Facturapp. Esta vista no registra ingresos ni modifica el historial."} No uses el total como resultado fiscal definitivo.</span></div>
         </>
       )}
     </section>
