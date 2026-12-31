@@ -126,13 +126,13 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
         <input
           type="file"
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          disabled={loading || !/^\\d{11}$/.test(cuitEmisor)}
+          disabled={loading || !/^\d{11}$/.test(cuitEmisor)}
           onChange={(event) => void seleccionarArchivo(event.target.files?.[0])}
         />
       </label>
       {loading && <div className="history-empty"><LoaderCircle className="spin" size={20} /> Procesando localmente…</div>}
       {error && <div className="notice error" role="alert"><AlertTriangle size={17} />{error}</div>}
-      {!/^\\d{11}$/.test(cuitEmisor) && <div className="notice"><AlertTriangle size={17} />El emisor seleccionado no tiene un CUIT válido para verificar el archivo.</div>}
+      {!/^\d{11}$/.test(cuitEmisor) && <div className="notice"><AlertTriangle size={17} />El emisor seleccionado no tiene un CUIT válido para verificar el archivo.</div>}
       {advertencia && <div className="notice"><AlertTriangle size={17} />{advertencia}</div>}
 
       {preview && cobertura && (
@@ -169,7 +169,7 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
                     >
                       <option value="">Seleccionar factura o ND</option>
                       {facturas.map((factura) => (
-                        <option key={factura.claveFiscal} value={factura.claveFiscal}>
+                        <option key={factura.claveFiscal} value={factura.claveFiscal ?? ""}>
                           {factura.tipoComprobante === 11 ? "Factura" : "ND"} · {factura.claveFiscal?.split("|").slice(-1)[0]} · {formatearARS(factura.importeComputable ?? 0)}
                         </option>
                       ))}
