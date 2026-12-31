@@ -77,6 +77,6 @@ describe("conciliarComprobantesImportados", () => {
   it("excluye filas que ya requieren revisión", () => {
     const movimiento = normalizar({ moneda: "USD" });
     const result = conciliarComprobantesImportados([movimiento]);
-    expect(result[0].resultado).toBe("conflicto");
+    expect(result[0].resultado).toBe("pendiente_revision");
   });
 });
