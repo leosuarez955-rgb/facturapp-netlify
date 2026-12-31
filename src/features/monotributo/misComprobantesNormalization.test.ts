@@ -30,7 +30,7 @@ describe("normalizarFilaMisComprobantes", () => {
     expect(debito.importeComputable).toBe(20000);
   });
 
-  it("normaliza Nota de Crédito C como importe negativo sin invertir dos veces", () => {
+  it("deja las Notas de Crédito C pendientes hasta validar su comprobante asociado", () => {
     const notaCreditoPositiva = normalizarFilaMisComprobantes({
       ...base,
       tipoComprobante: 13,
@@ -42,8 +42,11 @@ describe("normalizarFilaMisComprobantes", () => {
       importeTotal: -15000,
     }, hoy);
 
-    expect(notaCreditoPositiva.importeComputable).toBe(-15000);
-    expect(notaCreditoNegativa.importeComputable).toBe(-15000);
+    expect(notaCreditoPositiva.estado).toBe("pendiente_revision");
+    expect(notaCreditoPositiva.importeComputable).toBeNull();
+    expect(notaCreditoNegativa.estado).toBe("pendiente_revision");
+    expect(notaCreditoNegativa.importeComputable).toBeNull();
+    expect(notaCreditoPositiva.observaciones[0]).toContain("requiere asociar");
   });
 
   it("marca para revisión rangos, moneda extranjera e importes negativos de factura", () => {
