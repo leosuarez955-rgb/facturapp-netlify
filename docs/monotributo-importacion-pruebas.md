@@ -1,13 +1,13 @@
 # Pruebas de importación de Mis Comprobantes (datos ficticios)
 
-Estado: especificación y fixture inicial; todavía no implementa el importador ni modifica la base de datos.
+Estado: normalización, lector XLSX local, conciliación y validación pura de notas de crédito implementados en rama. Todavía no hay vista previa integrada ni persistencia.
 
 ## Alcance
 
 - Probar el contrato de normalización para comprobantes emitidos.
 - Alimentar el motor existente de Mi Monotributo; no crear un segundo cálculo.
 - No llamar a ARCA, no emitir comprobantes y no usar datos fiscales reales.
-- El CSV incluido es una representación de prueba de las columnas conocidas del XLSX, no una copia exacta del formato descargado de ARCA. El lector XLSX real deberá verificarse con un archivo de muestra autorizado antes de implementar.
+- El CSV incluido es una representación de prueba de las columnas conocidas del XLSX, no una copia exacta del formato descargado de ARCA. El lector XLSX se contrastó con una muestra real; la muestra no incluye ND ni NC y no valida sus formatos específicos.
 
 ## Fixture
 
@@ -67,7 +67,7 @@ La fecha de emisión será la imputación inicial para el acumulado informativo.
 
 ## Criterios de aceptación
 
-- Las filas válidas de la fixture producen un neto provisional de $105.000 (100.000 + 20.000 - 15.000).
+- Sin asociación validada, la NC queda excluida: el neto provisional computable de la fixture es $120.000 (100.000 + 20.000). Tras asociar y validar la NC, sería $105.000.
 - La repetición idéntica no cambia el neto.
 - El conflicto de importe no cambia el neto.
 - Los casos de moneda extranjera y rango quedan fuera del neto automático.
