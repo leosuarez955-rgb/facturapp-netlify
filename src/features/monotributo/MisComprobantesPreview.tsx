@@ -103,7 +103,7 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
     const nuevos = conciliacion.filter((fila) => fila.resultado === "nuevo" && fila.movimiento.estado === "valido");
     const totalCentavos = nuevos.reduce((total, fila) => total + aCentavos(fila.movimiento.importeComputable ?? 0), 0);
     return {
-      nuevas: nuevos.length,
+      candidatos: nuevos.length,
       pendientes: conciliacion.filter((fila) => fila.resultado === "pendiente_revision").length,
       conflictos: conciliacion.filter((fila) => fila.resultado === "conflicto").length,
       duplicados: conciliacion.filter((fila) => fila.resultado === "duplicado_en_archivo").length,
@@ -193,11 +193,11 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
           )}
 
           <div className="monotributo-import-summary">
-            <div><span>Nuevos computables</span><strong>{resumen.nuevas}</strong></div>
+            <div><span>Candidatos computables</span><strong>{resumen.candidatos}</strong></div>
             <div><span>Para revisar</span><strong>{resumen.pendientes}</strong></div>
             <div><span>Conflictos</span><strong>{resumen.conflictos}</strong></div>
             <div><span>Duplicados</span><strong>{resumen.duplicados}</strong></div>
-            <div className="monotributo-import-total"><span>Impacto estimado neto</span><strong>{formatearARS(resumen.total)}</strong></div>
+            <div className="monotributo-import-total"><span>Total candidato, antes de conciliar</span><strong>{formatearARS(resumen.total)}</strong></div>
           </div>
           <div className="monotributo-import-rows">
             {conciliacion.map((fila, index) => (
