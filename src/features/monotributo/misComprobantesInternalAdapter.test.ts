@@ -80,12 +80,21 @@ describe("adaptarFacturasInternas", () => {
     expect(result.completa).toBe(false);
   });
 
-  it("no considera completo un historial que alcanza el límite de 50 filas", () => {
+  it("considera completo un historial paginado que no alcanza el tope de seguridad", () => {
     const result = adaptarFacturasInternas(
-      Array.from({ length: 50 }, (_, index) => ({ ...base, numero_comprobante: index + 1 })),
+      Array.from({ length: 4999 }, (_, index) => ({ ...base, numero_comprobante: index + 1 })),
       "20123456789",
     );
-    expect(result.comprobantes).toHaveLength(50);
+    expect(result.comprobantes).toHaveLength(4999);
+    expect(result.completa).toBe(true);
+  });
+
+  it("no considera completo un historial que alcanza el tope de 5.000 filas", () => {
+    const result = adaptarFacturasInternas(
+      Array.from({ length: 5000 }, (_, index) => ({ ...base, numero_comprobante: index + 1 })),
+      "20123456789",
+    );
+    expect(result.comprobantes).toHaveLength(5000);
     expect(result.completa).toBe(false);
   });
 
