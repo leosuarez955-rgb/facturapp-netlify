@@ -42,8 +42,8 @@ function importeNumerico(value: number | string | null | undefined): number | nu
 
 /**
  * Converts records only when every returned history row has an unambiguous
- * fiscal identity. The API currently limits the response to 50 rows; reaching
- * that limit means the history may be truncated and cannot certify coverage.
+ * fiscal identity. The API paginates internally up to 5,000 rows; reaching
+ * that safety cap means the history may be truncated and cannot certify coverage.
  */
 export function adaptarFacturasInternas(
   facturas: FacturaEmitida[],
@@ -53,7 +53,7 @@ export function adaptarFacturasInternas(
   if (!/^\d{11}$/.test(cuit)) return { comprobantes: [], completa: false };
 
   const comprobantes: ComprobanteInternoConciliacion[] = [];
-  let completa = facturas.length < 50;
+  let completa = facturas.length < 5000;
 
   for (const factura of facturas) {
     const tipo = tipoARCA(factura);
