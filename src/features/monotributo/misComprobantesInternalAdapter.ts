@@ -27,7 +27,7 @@ function fechaISO(value: string | null | undefined): string | null {
   if (!value) return null;
   const candidate = value.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(candidate)) return null;
-  const parsed = new Date(\`\${candidate}T12:00:00Z\`);
+  const parsed = new Date(candidate + "T12:00:00Z");
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== candidate
     ? null
     : candidate;
@@ -80,7 +80,7 @@ export function adaptarFacturasInternas(
         : "otro";
 
     comprobantes.push({
-      claveFiscal: \`\${cuit}|\${pv}|\${tipo}|\${numero}\`,
+      claveFiscal: cuit + "|" + pv + "|" + tipo + "|" + numero,
       fecha,
       tipoComprobante: tipo,
       importeComputable: importe,
