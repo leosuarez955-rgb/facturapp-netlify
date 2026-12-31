@@ -1,6 +1,11 @@
 import type { FacturaEmitida } from "../../lib/chat";
 import type { ComprobanteInternoConciliacion } from "./misComprobantesReconciliation";
 
+export type ResultadoAdaptacionInterna = {
+  comprobantes: ComprobanteInternoConciliacion[];
+  completa: boolean;
+};
+
 function tipoARCA(value: string | undefined): 11 | 12 | 13 | null {
   const normalized = (value ?? "").trim().toLocaleLowerCase("es-AR");
   if (normalized === "11" || normalized === "factura c") return 11;
@@ -27,18 +32,21 @@ function importeNumerico(value: number | string | null | undefined): number | nu
 }
 
 /**
- * Converts only records with an unambiguous fiscal identity into reconciliation
- * candidates. Unknown types/states and malformed values are deliberately
- * excluded rather than guessed.
+ * Converts records only when every returned history row has an unambiguous
+ * fiscal identity. A partial conversion must never make unmatched imports look
+ * new, because an unsupported internal record could be the same invoice.
  */
 export function adaptarFacturasInternas(
   facturas: FacturaEmitida[],
   cuitEmisor: string,
-): ComprobanteInternoConciliacion[] {
+): ResultadoAdaptacionInterna {
   const cuit = cuitEmisor.replace(/\\D/g, "");
-  if (!/^\\d{11}$/.test(cuit)) return [];
+  if (!/^\\d{11}$/.test(cuit)) return { comprobantes: [], completa: false };
 
-  return facturas.flatMap((factura) => {
+  const comprobantes: ComprobanteInternoConciliacion[] = [];
+  let completa = true;
+
+  for (const factura of facturas) {
     const tipo = tipoARCA(factura.tipo_comprobante);
     const fecha = fechaISO(factura.fecha_emision);
     const importe = importeNumerico(factura.importe_total);
@@ -50,7 +58,10 @@ export function adaptarFacturasInternas(
       !Number.isInteger(pv) || (pv ?? 0) <= 0 ||
       !Number.isInteger(numero) || (numero ?? 0) <= 0 ||
       importe === null || importe <= 0
-    ) return [];
+    ) {
+      completa = false;
+      continue;
+    }
 
     const estado = factura.estado?.trim().toLocaleLowerCase("es-AR");
     const estadoConciliacion = estado === "emitida"
@@ -59,12 +70,14 @@ export function adaptarFacturasInternas(
         ? "pendiente_verificacion"
         : "otro";
 
-    return [{
+    comprobantes.push({
       claveFiscal: `${cuit}|${pv}|${tipo}|${numero}`,
       fecha,
       tipoComprobante: tipo,
       importeComputable: importe,
       estado: estadoConciliacion,
-    }];
-  });
+    });
+  }
+
+  return { comprobantes, completa };
 }
