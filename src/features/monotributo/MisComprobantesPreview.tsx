@@ -201,7 +201,7 @@ export function MisComprobantesPreview({ cuitEmisor, rangoRequerido }: Props) {
           </div>
           <div className="monotributo-import-rows">
             {conciliacion.map((fila, index) => (
-              <article className="monotributo-import-row" key={fila.movimiento.claveFiscal ?? `fila-${index}`}>
+              <article className="monotributo-import-row" key={`${fila.movimiento.claveFiscal ?? "fila"}-${index}`}>
                 <div>
                   <strong>{fila.movimiento.tipoComprobante === 13 ? "Nota de crédito" : fila.movimiento.tipoComprobante === 12 ? "Nota de débito" : "Factura"} · {fila.movimiento.claveFiscal?.split("|").slice(-1)[0] ?? "Identidad inválida"}</strong>
                   <small>{fila.movimiento.fecha ? fechaCorta(fila.movimiento.fecha) : "Fecha inválida"} · {fila.resultado.replaceAll("_", " ")}</small>
