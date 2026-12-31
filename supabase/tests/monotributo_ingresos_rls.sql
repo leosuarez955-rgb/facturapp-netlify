@@ -74,15 +74,6 @@ BEGIN
   END;
 
   BEGIN
-    UPDATE public.monotributo_ingresos
-       SET fecha = (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1
-     WHERE emisor_id = '11111111-1111-4111-8111-111111111111';
-    RAISE EXCEPTION 'Future-dated income update unexpectedly succeeded';
-  EXCEPTION WHEN SQLSTATE '22007' THEN
-    NULL;
-  END;
-
-  BEGIN
     INSERT INTO public.monotributo_ingresos
       (emisor_id, owner_user_id, fecha, importe_computable)
     VALUES
@@ -101,14 +92,30 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.monotributo_escalas;
   IF v_count <> 11 THEN RAISE EXCEPTION 'Expected 11 public ARCA scale rows, got %', v_count; END IF;
 
-  IF has_table_privilege(current_user, 'public.monotributo_ingresos', 'DELETE')
+  IF has_table_privilege(current_user, 'public.monotributo_ingresos', 'UPDATE')
+     OR has_table_privilege(current_user, 'public.monotributo_ingresos', 'DELETE')
      OR has_table_privilege(current_user, 'public.monotributo_ingresos', 'TRUNCATE') THEN
-    RAISE EXCEPTION 'Authenticated role must not delete or truncate manual income history';
+    RAISE EXCEPTION 'Authenticated role must not update, delete or truncate manual income history';
   END IF;
 END
 $$;
 
 RESET ROLE;
+
+-- Run the UPDATE-trigger check as the table owner: authenticated intentionally has no UPDATE grant.
+DO $
+BEGIN
+  BEGIN
+    UPDATE public.monotributo_ingresos
+       SET fecha = (pg_catalog.now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + 1
+     WHERE emisor_id = '11111111-1111-4111-8111-111111111111';
+    RAISE EXCEPTION 'Future-dated income update unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22007' THEN
+    NULL;
+  END;
+END
+$;
+
 SET ROLE authenticated;
 SET request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
