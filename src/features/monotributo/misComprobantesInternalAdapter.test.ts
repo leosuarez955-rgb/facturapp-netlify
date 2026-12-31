@@ -101,7 +101,7 @@ describe("adaptarFacturasInternas", () => {
 
   it("no adapta importes internos con precisión insegura o más de dos decimales", () => {
     const result = adaptarFacturasInternas([
-      { ...base, importe_total: "90071992547409.91" },
+      { ...base, importe_total: "90071992547410.00" },
       { ...base, numero_comprobante: 26, importe_total: "100.123" },
     ], "20123456789");
     expect(result.comprobantes).toEqual([]);
