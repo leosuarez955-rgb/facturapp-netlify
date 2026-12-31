@@ -23,7 +23,6 @@ function fila(cambios: Partial<MisComprobantesFila> = {}) {
 }
 
 const claveFactura = "20123456789|1|11|25";
-const claveDebito = "20123456789|1|12|26";
 const claveCredito = "20123456789|1|13|27";
 
 function candidatos(movimientos: ReturnType<typeof fila>[], internos: ComprobanteInternoConciliacion[] = []) {
