@@ -6,19 +6,28 @@ export type ResultadoAdaptacionInterna = {
   completa: boolean;
 };
 
-function tipoARCA(value: string | undefined): 11 | 12 | 13 | null {
-  const normalized = (value ?? "").trim().toLocaleLowerCase("es-AR");
-  if (normalized === "11" || normalized === "factura c") return 11;
-  if (normalized === "12" || normalized === "nota de débito c" || normalized === "nota de debito c") return 12;
-  if (normalized === "13" || normalized === "nota de crédito c" || normalized === "nota de credito c") return 13;
+function tipoARCA(factura: FacturaEmitida): 11 | 12 | 13 | null {
+  const tipo = (factura.tipo_comprobante ?? "").trim().toLocaleLowerCase("es-AR");
+  const operacion = (factura.tipo_operacion ?? "").trim().toLocaleLowerCase("es-AR");
+
+  if (tipo === "c") {
+    if (operacion === "factura") return 11;
+    if (operacion === "nota_debito") return 12;
+    if (operacion === "nota_credito") return 13;
+    return null;
+  }
+
+  if (tipo === "11" || tipo === "factura c") return 11;
+  if (tipo === "12" || tipo === "nota de débito c" || tipo === "nota de debito c") return 12;
+  if (tipo === "13" || tipo === "nota de crédito c" || tipo === "nota de credito c") return 13;
   return null;
 }
 
 function fechaISO(value: string | null | undefined): string | null {
   if (!value) return null;
   const candidate = value.trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(candidate)) return null;
-  const parsed = new Date(`${candidate}T12:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(candidate)) return null;
+  const parsed = new Date(\`\${candidate}T12:00:00Z\`);
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== candidate
     ? null
     : candidate;
@@ -33,21 +42,21 @@ function importeNumerico(value: number | string | null | undefined): number | nu
 
 /**
  * Converts records only when every returned history row has an unambiguous
- * fiscal identity. A partial conversion must never make unmatched imports look
- * new, because an unsupported internal record could be the same invoice.
+ * fiscal identity. The API currently limits the response to 50 rows; reaching
+ * that limit means the history may be truncated and cannot certify coverage.
  */
 export function adaptarFacturasInternas(
   facturas: FacturaEmitida[],
   cuitEmisor: string,
 ): ResultadoAdaptacionInterna {
-  const cuit = cuitEmisor.replace(/\\D/g, "");
-  if (!/^\\d{11}$/.test(cuit)) return { comprobantes: [], completa: false };
+  const cuit = cuitEmisor.replace(/\D/g, "");
+  if (!/^\d{11}$/.test(cuit)) return { comprobantes: [], completa: false };
 
   const comprobantes: ComprobanteInternoConciliacion[] = [];
-  let completa = true;
+  let completa = facturas.length < 50;
 
   for (const factura of facturas) {
-    const tipo = tipoARCA(factura.tipo_comprobante);
+    const tipo = tipoARCA(factura);
     const fecha = fechaISO(factura.fecha_emision);
     const importe = importeNumerico(factura.importe_total);
     const pv = factura.punto_venta;
@@ -71,7 +80,7 @@ export function adaptarFacturasInternas(
         : "otro";
 
     comprobantes.push({
-      claveFiscal: `${cuit}|${pv}|${tipo}|${numero}`,
+      claveFiscal: \`\${cuit}|\${pv}|\${tipo}|\${numero}\`,
       fecha,
       tipoComprobante: tipo,
       importeComputable: importe,
