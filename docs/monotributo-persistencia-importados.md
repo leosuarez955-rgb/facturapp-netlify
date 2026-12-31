@@ -41,7 +41,7 @@ Campos propuestos:
 - `emisor_id uuid NOT NULL`, FK a `emisores(id)`.
 - `owner_user_id uuid NOT NULL`, propietario autenticado.
 - `request_id uuid NOT NULL`, clave de idempotencia de la confirmación.
-- `payload_sha256 text NOT NULL`, huella calculada por el servidor sobre el payload normalizado canónico (no confiar en un hash enviado por el navegador).
+- `payload_sha256 text NOT NULL`, huella calculada por el servidor sobre el payload normalizado canónico, incluyendo el rango declarado (no confiar en un hash enviado por el navegador).
 - `rango_desde date NOT NULL`, `rango_hasta date NOT NULL`.
 - `filas_archivo integer NOT NULL`, `filas_validas integer NOT NULL`, `filas_pendientes integer NOT NULL`, `filas_duplicadas integer NOT NULL`, `filas_conflicto integer NOT NULL`.
 - `estado text NOT NULL`: `completada` o `parcial`.
@@ -49,9 +49,9 @@ Campos propuestos:
 
 Restricciones:
 - `UNIQUE (emisor_id, request_id)`: un reintento HTTP no puede ejecutar dos veces la misma confirmación.
-- `UNIQUE (emisor_id, payload_sha256)`: el mismo contenido normalizado del mismo emisor no puede registrarse como un lote nuevo. Si la misma carga se presenta con un rango declarado distinto, debe devolver conflicto de metadatos, no cambiar silenciosamente la cobertura.
+- `UNIQUE (emisor_id, payload_sha256)`: el mismo contenido normalizado y rango del mismo emisor no puede registrarse como un lote nuevo. Si se presenta el mismo conjunto de filas con otro rango declarado, será un payload distinto: las claves fiscales únicas evitarán duplicar comprobantes, pero la cobertura adicional seguirá dependiendo de la confirmación explícita del usuario sobre el rango seleccionado en ARCA.
 - Rango válido y contadores no negativos; la suma de resultados no puede superar las filas del archivo.
-- El hash se calcula en backend a partir de una serialización canónica que incluya rango declarado, CUIT/emisor y filas normalizadas ordenadas por identidad. No se persiste el XLSX ni datos de receptores innecesarios.
+- El hash se calcula en backend a partir de una serialización canónica que incluya rango declarado, emisor y filas normalizadas ordenadas por identidad. No se persiste el XLSX ni datos de receptores innecesarios.
 
 ### 3.2 Comprobantes: `monotributo_comprobantes_importados`
 
