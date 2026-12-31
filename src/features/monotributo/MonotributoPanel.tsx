@@ -48,12 +48,12 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
     setSavingCategory(false);
     setSavingIncome(false);
     if (!emisorId) {
-      setData({ categoria: null, ingresos: [], escalas: [] });
+      setData({ categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false });
       setCategoria("");
       setLoading(false);
       return () => { active = false; };
     }
-    cargarMonotributo(emisorId)
+    cargarMonotributo(emisorId, cuitEmisor)
       .then((result) => {
         if (!active) return;
         setData(result);
@@ -64,7 +64,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [emisorId, userId, reload]);
+  }, [emisorId, userId, cuitEmisor, reload]);
 
   const proximaRecategorizacion = obtenerProximaRecategorizacion();
   const fechaRecategorizacion = new Date(`${proximaRecategorizacion.fecha}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
@@ -78,7 +78,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
       : `Faltan ${proximaRecategorizacion.diasRestantes} días.`;
 
   const resumen = useMemo(
-    () => calcularResumenMonotributo(data.ingresos, data.categoria, data.escalas),
+    () => calcularResumenMonotributo(data.movimientosCalculo, data.categoria, data.escalas),
     [data],
   );
 
@@ -154,6 +154,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
         <div className="monotributo-content">
           {error && <div className="notice error"><CircleAlert size={17} /><span>{error}</span></div>}
           {message && <div className="notice success"><CheckCircle2 size={17} /><span>{message}</span></div>}
+          {!data.historialInternoCompleto && <div className="notice"><CircleAlert size={17} /><span>No se pudo verificar por completo el historial de comprobantes internos. El acumulado se oculta para evitar mostrar un total incompleto. Actualizá los datos o revisá la conexión.</span></div>}
 
           <section className="monotributo-category">
             <div>
@@ -174,7 +175,9 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
 
           <div className="notice"><CalendarDays size={17} /><span><strong>Próxima recategorización: fecha nominal {fechaRecategorizacion}.</strong> {mensajeRecategorizacion} Período cerrado de referencia: {fechaCorta(periodoRecat.desde)} al {fechaCorta(periodoRecat.hasta)}. ARCA puede prorrogar el vencimiento. La evaluación también requiere los demás parámetros legales; Facturapp no presenta el trámite.</span></div>
 
-          {resumen.tope === null ? (
+          {!data.historialInternoCompleto ? (
+            <div className="notice"><CircleAlert size={17} /><span>El cálculo consolidado no está disponible hasta verificar todo el historial interno del emisor.</span></div>
+          ) : resumen.tope === null ? (
             <div className="notice"><CircleAlert size={17} /><span>Elegí y guardá la categoría para calcular el tope correspondiente.</span></div>
           ) : (
             <>
