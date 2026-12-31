@@ -148,3 +148,14 @@ No se creó ni aplicó una migración de importación. No se modificó Supabase 
 La acción `listar_facturas` usa ahora paginación por cursor (`numero_comprobante`, `id`) en bloques de 500, hasta 5.000 filas, en lugar de paginación por offset. Esto evita que la inserción de un comprobante más reciente desplace los índices de páginas ya leídas. Las filas sin número se omiten porque no tienen identidad fiscal conciliable; el motor no debe tratarlas como comprobantes emitidos confirmados.
 
 El cursor mejora la estabilidad, pero la lectura sigue siendo una serie de consultas HTTP y no una única instantánea MVCC de PostgreSQL. Por eso la vista previa sigue siendo orientativa. La confirmación de importación deberá volver a consultar y validar las identidades dentro de la misma transacción que registra el lote.
+
+## 10. Primera implementación pura de conciliación manual
+
+Se agregó `monotributoManualReconciliation.ts` como validador sin I/O. Recibe cargas manuales, comprobantes positivos confirmados y vínculos explícitos de importes. Calcula el residual por carga manual en centavos y rechaza:
+- Identidades manuales o fiscales duplicadas.
+- Importes inválidos, negativos, cero o con más de dos decimales.
+- Comprobantes pendientes/no confirmados.
+- Vínculos a registros inexistentes o pares repetidos.
+- Asignaciones que superan el total de la carga manual o del comprobante fiscal.
+
+El resultado no modifica las fuentes ni persiste vínculos. El cálculo consolidado solo podrá consumir estos residuales cuando los vínculos se lean desde el backend y se validen nuevamente dentro de una transacción. La prueba unitaria cubre residual parcial, distribución entre comprobantes, exceso en ambos lados, pendientes, duplicados y precisión decimal.
