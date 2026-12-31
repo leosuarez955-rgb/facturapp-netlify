@@ -273,11 +273,11 @@ Se agregó una primera capa independiente del lector XLSX en `misComprobantesNor
 - Facturas y ND con importe de origen positivo. Las NC conservan el importe original y quedan pendientes hasta asociarlas y validar el límite acumulado.
 - Las filas incompletas o dudosas quedan `pendiente_revision`, sin importe computable. Las NC también quedan pendientes hasta validar su asociación.
 
-Se conserva el importe original y se calcula por separado el importe firmado. La identidad se construye solo cuando sus componentes están completos y son válidos.
+Se conserva el importe original. El importe firmado de una NC se genera únicamente después de validar sus asociaciones y límites; la identidad se construye solo cuando sus componentes están completos y son válidos.
 
 Se agregaron pruebas para Factura/ND/NC, NC con ambos signos de origen, rangos, moneda extranjera, importe negativo en factura, fechas imposibles/futuras e identidad fiscal.
 
-**Límites deliberados:** no se implementó aún lectura XLSX, reconocimiento de encabezados, deduplicación entre archivos, conciliación con comprobantes internos, validación de NC contra factura original ni persistencia. El lector real debe esperar una muestra XLSX auténtica y autorizada; el normalizador no demuestra que el formato de exportación sea exactamente el supuesto. Las pruebas nuevas aún no fueron ejecutadas.
+**Límites actuales:** el lector XLSX y la conciliación en memoria ya están implementados. La validación de NC existe como función pura, pero todavía no se conecta a una pantalla de vista previa ni a persistencia. La muestra real disponible solo contiene Facturas C; ND y NC necesitan muestras reales para confirmar su formato. Las pruebas requieren ejecución local.
 
 
 También se añadió una validación de precisión: importes con más de dos decimales quedan pendientes de revisión, sin redondeo silencioso. Se cubrió con una prueba unitaria adicional.
