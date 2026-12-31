@@ -66,7 +66,9 @@ export function adaptarFacturasInternas(
       !fecha ||
       !Number.isInteger(pv) || (pv ?? 0) <= 0 ||
       !Number.isInteger(numero) || (numero ?? 0) <= 0 ||
-      importe === null || importe <= 0
+      importe === null || importe <= 0 ||
+      Math.abs(importe * 100 - Math.round(importe * 100)) > 1e-7 ||
+      !Number.isSafeInteger(Math.round(importe * 100))
     ) {
       completa = false;
       continue;
