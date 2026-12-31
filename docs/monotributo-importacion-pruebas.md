@@ -485,3 +485,21 @@ Se conserva compatibilidad con códigos 11/12/13 y etiquetas explícitas cuando 
 Se agregaron pruebas sintéticas para la conciliación de una Factura C ya confirmada, la traducción de ND/NC y los límites de 4.999/5.000 filas.
 
 La modificación del backend está únicamente en `feat/version-chat-api-staging`; no fue desplegada. La inspección y edición fueron estáticas: no hubo llamadas al endpoint, pruebas con datos reales ni consultas a Supabase remoto. Las pruebas automáticas y el build siguen pendientes.
+
+### Validación adicional de importes firmados y notas de crédito (30/12/2026)
+
+La revisión de la conciliación encontró un defecto: el adaptador del historial interno trataba las notas de crédito como importes positivos. Eso impedía que una NC ya emitida coincidiera con la misma NC importada, cuyo impacto validado es negativo. Se corrigió el adaptador para normalizar las NC internas con signo negativo y mantener Facturas/ND positivas.
+
+Se agregaron pruebas sintéticas para:
+- Conciliar una NC C interna ya emitida con la NC importada validada, sin volver a computarla.
+- Distribuir una NC entre dos comprobantes originales cuando la suma de asignaciones coincide con el total.
+- Rechazar dos asignaciones repetidas de la misma NC al mismo original.
+- Rechazar importes cuyo valor en centavos no puede representarse con precisión segura, tanto en filas importadas como en el historial interno.
+
+La regla de seguridad ahora exige importes con hasta dos decimales y centavos representables como enteros seguros. No se redondean importes ambiguos ni se acepta precisión fuera del rango seguro de JavaScript.
+
+**Estado de validación:** las pruebas nuevas están incorporadas como código, pero no se ejecutaron localmente. No hay un resultado de npm test ni de npm run build para esta revisión. No se disparó CI del frontend. El workflow de backend de la modificación anterior sí había terminado correctamente según el registro consultado, pero no se desplegó esa rama.
+
+**Límite funcional que permanece:** la vista permite asociar una NC a un único comprobante original. El validador puro admite repartirla entre varios, pero la interfaz no lo permite todavía; en esos casos la NC debe quedar pendiente. La asociación con comprobantes internos que no estén incluidos en el XLSX tampoco está implementada.
+
+No se agregó persistencia ni se preparó una migración de importación. Antes de guardar comprobantes importados hay que cerrar la ejecución de pruebas/build, validar con ejemplos reales de ND/NC de ARCA y definir el tratamiento de asociaciones cuyo original no esté dentro del archivo. Producción, Supabase remoto y emisión ARCA permanecen sin cambios.
