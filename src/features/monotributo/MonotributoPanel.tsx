@@ -12,6 +12,8 @@ import { MisComprobantesPreview } from "./MisComprobantesPreview";
 
 const CATEGORIAS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
 
+const EMPTY_DATA: MonotributoData = { categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false, requiereConciliacionManual: false };
+
 function fechaHoy(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -23,7 +25,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
   emisorNombre: string;
   cuitEmisor: string;
 }) {
-  const [data, setData] = useState<MonotributoData>({ categoria: null, ingresos: [], escalas: [], movimientosCalculo: [], historialInternoCompleto: false, requiereConciliacionManual: false });
+  const [data, setData] = useState<MonotributoData>(EMPTY_DATA);
   const [categoria, setCategoria] = useState("");
   const [fecha, setFecha] = useState(fechaHoy);
   const [importe, setImporte] = useState("");
@@ -43,6 +45,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setData(EMPTY_DATA);
     setError("");
     setMessage("");
     setSavingCategory(false);
@@ -60,7 +63,10 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre, cuitEmisor }:
         setCategoria(result.categoria ?? "");
       })
       .catch((err: unknown) => {
-        if (active) setError(err instanceof Error ? err.message : "No se pudieron cargar los datos de Mi Monotributo.");
+        if (active) {
+          setData(EMPTY_DATA);
+          setError(err instanceof Error ? err.message : "No se pudieron cargar los datos de Mi Monotributo.");
+        }
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
