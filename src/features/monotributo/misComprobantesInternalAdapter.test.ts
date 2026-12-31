@@ -3,7 +3,8 @@ import type { FacturaEmitida } from "../../lib/chat";
 import { adaptarFacturasInternas } from "./misComprobantesInternalAdapter";
 
 const base: FacturaEmitida = {
-  tipo_comprobante: "11",
+  tipo_operacion: "factura",
+  tipo_comprobante: "C",
   punto_venta: 1,
   numero_comprobante: 25,
   fecha_emision: "2026-12-10",
@@ -12,7 +13,7 @@ const base: FacturaEmitida = {
 };
 
 describe("adaptarFacturasInternas", () => {
-  it("construye la clave fiscal y conserva una emisión confirmada", () => {
+  it("interpreta el contrato real de chat-api para una Factura C", () => {
     expect(adaptarFacturasInternas([base], "20-12345678-9")).toEqual({
       completa: true,
       comprobantes: [{
@@ -25,9 +26,18 @@ describe("adaptarFacturasInternas", () => {
     });
   });
 
-  it("reconoce etiquetas explícitas de comprobantes C", () => {
+  it("mapea notas de débito y crédito C usando tipo_operacion", () => {
     const result = adaptarFacturasInternas([
-      { ...base, tipo_comprobante: "Nota de Débito C", numero_comprobante: 26 },
+      { ...base, tipo_operacion: "nota_debito", numero_comprobante: 26 },
+      { ...base, tipo_operacion: "nota_credito", numero_comprobante: 27 },
+    ], "20123456789");
+    expect(result.completa).toBe(true);
+    expect(result.comprobantes.map((item) => item.tipoComprobante)).toEqual([12, 13]);
+  });
+
+  it("mantiene compatibilidad con códigos ARCA y etiquetas explícitas", () => {
+    const result = adaptarFacturasInternas([
+      { ...base, tipo_comprobante: "12", numero_comprobante: 26 },
       { ...base, tipo_comprobante: "Nota de Crédito C", numero_comprobante: 27 },
     ], "20123456789");
     expect(result.completa).toBe(true);
@@ -46,7 +56,7 @@ describe("adaptarFacturasInternas", () => {
 
   it("excluye registros con identidad o importes ambiguos", () => {
     const result = adaptarFacturasInternas([
-      { ...base, tipo_comprobante: "Factura A" },
+      { ...base, tipo_comprobante: "A" },
       { ...base, fecha_emision: "10/12/2026" },
       { ...base, punto_venta: 0 },
       { ...base, importe_total: "100.000,00" },
@@ -59,12 +69,22 @@ describe("adaptarFacturasInternas", () => {
     expect(adaptarFacturasInternas([base], "123")).toEqual({ comprobantes: [], completa: false });
   });
 
-  it("marca incompleto el historial si encuentra un tipo interno no reconocido", () => {
+  it("marca incompleto el historial si encuentra un tipo u operación no reconocidos", () => {
     const result = adaptarFacturasInternas([
       base,
-      { ...base, tipo_comprobante: "Factura A", numero_comprobante: 26 },
+      { ...base, tipo_comprobante: "A", numero_comprobante: 26 },
+      { ...base, tipo_operacion: "otro", numero_comprobante: 27 },
     ], "20123456789");
     expect(result.comprobantes).toHaveLength(1);
+    expect(result.completa).toBe(false);
+  });
+
+  it("no considera completo un historial que alcanza el límite de 50 filas", () => {
+    const result = adaptarFacturasInternas(
+      Array.from({ length: 50 }, (_, index) => ({ ...base, numero_comprobante: index + 1 })),
+      "20123456789",
+    );
+    expect(result.comprobantes).toHaveLength(50);
     expect(result.completa).toBe(false);
   });
 });
