@@ -28,7 +28,7 @@ El CUIT de cabecera es ficticio y no identifica a un contribuyente.
 |---|---|
 | Factura C $100.000 | Válida; impacto +100.000 |
 | Nota de Débito C $20.000 | Válida; impacto +20.000 |
-| Nota de Crédito C $15.000 | Válida; impacto -15.000, sujeto a validar formato de signo |
+| Nota de Crédito C $15.000 | Pendiente de asociación y control; impacto todavía no computable |
 | Factura idéntica repetida | Duplicado; no sumar nuevamente |
 | Misma clave con importe $110.000 | Conflicto; no sobrescribir ni sumar |
 | Número Desde/Hasta diferentes | Pendiente de revisión; no sumar automáticamente |
@@ -51,7 +51,7 @@ El CUIT de cabecera es ficticio y no identifica a un contribuyente.
 
 Clave candidata: CUIT emisor + punto de venta + tipo de comprobante + número. Para rangos, no aceptar automáticamente hasta definir el tratamiento de comprobantes agrupados.
 
-El importe original debe conservarse separado del importe computable normalizado. El signo se determina por tipo: factura y nota de débito suman; nota de crédito resta. Antes de fijar esta regla para el XLSX real, verificar si ARCA exporta importes con signo o magnitud positiva.
+El importe original debe conservarse separado del importe computable normalizado. El signo computable se determina por tipo: factura y nota de débito suman; nota de crédito resta solo después de validar sus asociaciones y el importe acumulado. El importe original se conserva por separado.
 
 Conservar origen, fecha de importación, huella del archivo y estado de revisión. No sobrescribir conflictos. La deduplicación debe operar por identidad, y la comparación de contenido debe detectar diferencias.
 
@@ -270,8 +270,8 @@ Se agregó una primera capa independiente del lector XLSX en `misComprobantesNor
 - Fecha `dd/mm/aaaa`, validando calendario y rechazando fechas futuras.
 - Tipos admitidos inicialmente: 11 (Factura C), 12 (Nota de Débito C), 13 (Nota de Crédito C).
 - Solo pesos (`$`) y comprobante de un único número.
-- Facturas y ND con importe de origen positivo; NC con importe computable negativo, tanto si el XLSX entrega magnitud positiva como negativa.
-- Las filas incompletas o dudosas quedan `pendiente_revision`, sin importe computable.
+- Facturas y ND con importe de origen positivo. Las NC conservan el importe original y quedan pendientes hasta asociarlas y validar el límite acumulado.
+- Las filas incompletas o dudosas quedan `pendiente_revision`, sin importe computable. Las NC también quedan pendientes hasta validar su asociación.
 
 Se conserva el importe original y se calcula por separado el importe firmado. La identidad se construye solo cuando sus componentes están completos y son válidos.
 
@@ -291,11 +291,11 @@ Se agregó una capa pura, sin red ni persistencia, en `misComprobantesReconcilia
 - `duplicado_en_archivo`: misma identidad y mismos datos relevantes ya vistos en el archivo; no sumar otra vez.
 - `coincide_facturapp`: misma identidad, fecha, tipo e importe que un registro interno `emitida`; no duplicar el ingreso.
 - `pendiente_facturapp`: coincide con un registro interno `pendiente_verificacion`; no se presume autorización fiscal confirmada.
-- `conflicto`: identidad repetida con datos distintos, múltiples registros internos con la misma identidad, diferencia con FacturApp o fila que ya requiere revisión.
+- `conflicto`: identidad repetida con datos distintos, múltiples registros internos con la misma identidad o diferencia con FacturApp. Las filas inválidas sin conflicto de identidad se clasifican como `pendiente_revision`.
 
 La comparación de contenido usa fecha, código numérico ARCA e importe computable firmado. No se compara el receptor porque puede venir vacío en el XLSX y no forma parte de la identidad fiscal definida. El CUIT/PV/tipo/número se compara mediante la clave fiscal normalizada.
 
-La función no modifica los movimientos ni determina por sí sola el acumulado: entrega una clasificación para que una futura capa de integración decida qué movimientos válidos alimentar al motor. Un registro interno pendiente no se trata como comprobante confirmado. No se implementó todavía consulta a FacturApp, asociación de notas de crédito ni persistencia.
+La función no modifica los movimientos ni determina por sí sola el acumulado: entrega una clasificación para que una futura capa de integración decida qué movimientos válidos alimentar al motor. Un registro interno pendiente no se trata como comprobante confirmado. La asociación de NC tiene ahora un validador puro separado, pero aún no hay consulta conectada a FacturApp ni persistencia.
 
 Se agregaron pruebas para repetición idéntica, conflicto dentro del archivo, coincidencia interna emitida, registro pendiente, diferencias de importe y filas inválidas. **Las pruebas siguen sin ejecutarse** para evitar consumo de Actions; el cambio tiene revisión estática únicamente.
 
