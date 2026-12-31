@@ -32,8 +32,8 @@ function aCentavos(value: number): number {
 }
 
 /**
- * Local-only preview. This component deliberately has no database or network
- * integration and never writes imported rows into the user's income history.
+ * Local file preview plus a read-only lookup of this issuer's existing history.
+ * Imported rows are never uploaded, persisted, or written to income history.
  */
 export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }: Props) {
   const [preview, setPreview] = useState<PreviewData | null>(null);
@@ -236,7 +236,7 @@ export function MisComprobantesPreview({ emisorId, cuitEmisor, rangoRequerido }:
             <div><span>Para revisar</span><strong>{resumen.pendientes}</strong></div>
             <div><span>Conflictos</span><strong>{resumen.conflictos}</strong></div>
             <div><span>Duplicados</span><strong>{resumen.duplicados}</strong></div>
-            <div className="monotributo-import-total"><span>Total candidato, antes de conciliar</span><strong>{formatearARS(resumen.total)}</strong></div>
+            <div className="monotributo-import-total"><span>Total de comprobantes nuevos conciliados</span><strong>{formatearARS(resumen.total)}</strong></div>
           </div>
           <div className="monotributo-import-rows">
             {conciliacion.map((fila, index) => (
