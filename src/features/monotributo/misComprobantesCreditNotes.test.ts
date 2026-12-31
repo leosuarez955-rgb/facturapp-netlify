@@ -91,6 +91,31 @@ describe("validarAsociacionesNotasCredito", () => {
     expect(result[1].importeComputable).toBeNull();
   });
 
+  it("permite distribuir una NC entre dos originales cuando la suma coincide", () => {
+    const factura1 = normalizar();
+    const factura2 = normalizar({ numeroDesde: 24, importeTotal: 80 });
+    const nota = normalizar({ tipoComprobante: 13, numeroDesde: 26, numeroHasta: 26, importeTotal: 70 });
+    const result = validarAsociacionesNotasCredito([factura1, factura2, nota], [
+      { claveNotaCredito: claveNota1, claveComprobanteOriginal: claveFactura, importeAplicadoCentavos: 3000 },
+      { claveNotaCredito: claveNota1, claveComprobanteOriginal: "20123456789|1|11|24", importeAplicadoCentavos: 4000 },
+    ], true);
+
+    expect(result[2].estado).toBe("valido");
+    expect(result[2].importeComputable).toBe(-70);
+  });
+
+  it("rechaza asignar dos veces la misma factura a una misma NC", () => {
+    const factura = normalizar();
+    const nota = normalizar({ tipoComprobante: 13, numeroDesde: 26, numeroHasta: 26, importeTotal: 60 });
+    const result = validarAsociacionesNotasCredito([factura, nota], [
+      { claveNotaCredito: claveNota1, claveComprobanteOriginal: claveFactura, importeAplicadoCentavos: 3000 },
+      { claveNotaCredito: claveNota1, claveComprobanteOriginal: claveFactura, importeAplicadoCentavos: 3000 },
+    ], true);
+
+    expect(result[1].estado).toBe("pendiente_revision");
+    expect(result[1].observaciones.join(" ")).toContain("más de una vez");
+  });
+
   it("rechaza asociaciones con un emisor distinto o con una factura posterior", () => {
     const factura = normalizar();
     const nota = normalizar({ tipoComprobante: 13, numeroDesde: 26, numeroHasta: 26, importeTotal: 30 });
