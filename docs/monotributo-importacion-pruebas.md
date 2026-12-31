@@ -512,3 +512,6 @@ Se agregó `misComprobantesImportPipeline.test.ts` para verificar en conjunto la
 - Factura ya emitida en FacturApp + ND y NC nuevas: la factura coincidente no se vuelve a sumar y el neto incremental es $5.000.
 
 Estos son fixtures sintéticos con CUIT ficticio; no son resultados de ejecución. El test está agregado al repositorio, pero aún requiere correr la suite localmente.
+### Condición para una futura confirmación y guardado
+
+La conciliación de la vista previa es una fotografía de solo lectura y puede quedar desactualizada si se emite otro comprobante en otra pestaña mientras el usuario revisa el archivo. Por eso, una futura acción de guardar no debe confiar en los resultados calculados por el navegador: el servidor tendrá que volver a consultar el historial del emisor, normalizar y validar el lote, y resolver duplicados/conflictos dentro de una operación protegida por restricciones de unicidad. La vista previa nunca será autorización suficiente para persistir movimientos.
