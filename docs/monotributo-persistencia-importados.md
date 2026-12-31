@@ -123,7 +123,11 @@ No se debe confiar en el resultado de la vista previa: entre la vista previa y l
 
 Las cargas manuales no tienen clave fiscal ni vínculo con comprobantes. Si una persona ya registró manualmente $100.000 y después importa una factura que representa esos mismos ingresos, sumar ambas fuentes duplicaría el importe.
 
-No es seguro resolverlo comparando solo fecha e importe: puede haber varias operaciones legítimas por el mismo valor. Antes de habilitar el cálculo combinado, se requiere un flujo explícito de conciliación manual-importado. La opción técnica a evaluar es una tabla de asignaciones revisadas por el usuario que identifique qué parte de una carga manual queda reemplazada por comprobantes importados. Las asignaciones deben tener límites agregados para que no se pueda reemplazar más que el importe manual ni asociar un comprobante por encima de su importe. Sin esa decisión, el sistema debe advertir la posible superposición y no presentar un acumulado consolidado como definitivo.
+No es seguro resolverlo comparando solo fecha e importe: puede haber varias operaciones legítimas por el mismo valor. Se propone una tabla puente `monotributo_ingresos_comprobantes_vinculos` con `ingreso_manual_id`, `comprobante_importado_id`, `importe_reemplazado`, `created_by` y `created_at`. Cada vínculo requiere confirmación explícita del usuario. Se permitirá asociar una carga manual con varios comprobantes y un comprobante con varias cargas manuales, siempre que la suma asignada a cada carga manual no supere su importe y la suma asignada a cada comprobante no supere su importe positivo.
+
+Regla de cálculo: el comprobante importado se computa por su importe completo; a cada carga manual se le resta únicamente la suma de importes que el usuario confirmó como ya representados por comprobantes. Ejemplo: carga manual $100.000, factura importada $80.000 y vínculo por $80.000 => movimiento manual residual $20.000 + factura $80.000 = $100.000, sin duplicación. Si la factura fuera $120.000 y el vínculo $100.000 => manual residual $0 + factura $120.000 = $120.000.
+
+Solo se podrán vincular facturas/ND positivas; no se compensan NC contra cargas manuales. Las asignaciones serán append-only y se validarán en una transacción con bloqueo por emisor para impedir que dos confirmaciones concurrentes excedan los límites. No se habilitará el cálculo consolidado hasta implementar esta revisión y mostrar claramente el importe manual residual.
 
 ## 7. Requisitos previos a la migración y habilitación
 
