@@ -9,6 +9,7 @@ export type MisComprobantesXlsxResult = {
   cantidadFilas: number;
   fechaDesde: string | null;
   fechaHasta: string | null;
+  rangoObservado: { desde: string | null; hasta: string | null };
   movimientos: MisComprobantesNormalizado[];
 };
 
@@ -216,6 +217,7 @@ export async function leerMisComprobantesXlsx(
     cantidadFilas: movimientos.length,
     fechaDesde: fechas[0] ?? null,
     fechaHasta: fechas[fechas.length - 1] ?? null,
+    rangoObservado: { desde: fechas[0] ?? null, hasta: fechas[fechas.length - 1] ?? null },
     movimientos,
   };
 }
