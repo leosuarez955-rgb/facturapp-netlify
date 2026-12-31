@@ -83,7 +83,9 @@ export function adaptarFacturasInternas(
       claveFiscal: cuit + "|" + pv + "|" + tipo + "|" + numero,
       fecha,
       tipoComprobante: tipo,
-      importeComputable: importe,
+      // Internal credit notes must use the same negative sign as validated
+      // imported credit notes, otherwise a confirmed NC would be counted twice.
+      importeComputable: tipo === 13 ? -Math.abs(importe) : Math.abs(importe),
       estado: estadoConciliacion,
     });
   }
