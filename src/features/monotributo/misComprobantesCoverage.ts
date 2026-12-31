@@ -36,8 +36,11 @@ export function evaluarCoberturaMisComprobantes(
     ? { desde: fechasObservadas[0], hasta: fechasObservadas[fechasObservadas.length - 1] }
     : null;
   const observaciones: string[] = [];
+  const rangoRequeridoValido = fechaISOValida(rangoRequerido.desde) &&
+    fechaISOValida(rangoRequerido.hasta) && rangoRequerido.desde <= rangoRequerido.hasta;
+  if (!rangoRequeridoValido) observaciones.push("El período requerido para el cálculo es inválido.");
 
-  if (movimientos.some((item) => item.fecha === null)) {
+  if (movimientos.some((item) => !item.fecha || !fechaISOValida(item.fecha))) {
     observaciones.push("Hay filas sin fecha válida; no se puede verificar la cobertura completa del archivo.");
   }
   if (!rangoDeclarado) {
@@ -53,7 +56,7 @@ export function evaluarCoberturaMisComprobantes(
     if (rangoDeclarado.hasta > hoyISO) {
       observaciones.push("El período declarado termina en una fecha futura.");
     }
-    if (rangoDeclarado.desde > rangoRequerido.desde || rangoDeclarado.hasta < rangoRequerido.hasta) {
+    if (rangoRequeridoValido && (rangoDeclarado.desde > rangoRequerido.desde || rangoDeclarado.hasta < rangoRequerido.hasta)) {
       observaciones.push("El período descargado no cubre todo el período requerido para el cálculo.");
     }
     if (rangoObservado && (
