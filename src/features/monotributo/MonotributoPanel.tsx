@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, CircleAlert, Gauge, LoaderCircle, Plus, RefreshCw, Save, TrendingUp } from "lucide-react";
-import { calcularResumenMonotributo, formatearARS } from "./monotributoCalculations";
+import { AlertTriangle, CalendarDays, CheckCircle2, CircleAlert, Gauge, LoaderCircle, Plus, RefreshCw, Save, TrendingUp } from "lucide-react";
+import { calcularResumenMonotributo, formatearARS, obtenerProximaRecategorizacion, periodoMargen, periodoRecategorizacion } from "./monotributoCalculations";
 import {
   cargarMonotributo,
   guardarCategoriaMonotributo,
@@ -32,12 +32,19 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
+  const requestScopeRef = useRef({ scope: `${userId}:${emisorId}`, version: 0 });
+  const currentScope = `${userId}:${emisorId}`;
+  if (requestScopeRef.current.scope !== currentScope) {
+    requestScopeRef.current = { scope: currentScope, version: requestScopeRef.current.version + 1 };
+  }
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
     setMessage("");
+    setSavingCategory(false);
+    setSavingIncome(false);
     if (!emisorId) {
       setData({ categoria: null, ingresos: [], escalas: [] });
       setCategoria("");
@@ -55,7 +62,18 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [emisorId, reload]);
+  }, [emisorId, userId, reload]);
+
+  const proximaRecategorizacion = obtenerProximaRecategorizacion();
+  const fechaRecategorizacion = new Date(`${proximaRecategorizacion.fecha}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
+  const periodoRecat = periodoRecategorizacion();
+  const periodoMargenActual = periodoMargen();
+  const fechaCorta = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("es-AR");
+  const mensajeRecategorizacion = proximaRecategorizacion.diasRestantes === 0
+    ? "El plazo vence hoy."
+    : proximaRecategorizacion.diasRestantes === 1
+      ? "Falta 1 día."
+      : `Faltan ${proximaRecategorizacion.diasRestantes} días.`;
 
   const resumen = useMemo(
     () => calcularResumenMonotributo(data.ingresos, data.categoria, data.escalas),
@@ -64,17 +82,21 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
 
   async function guardarCategoria() {
     if (!emisorId || !userId || !categoria) return;
+    const requestVersion = requestScopeRef.current.version;
+    const isCurrentRequest = () => requestScopeRef.current.version === requestVersion;
     setSavingCategory(true);
     setError("");
     setMessage("");
     try {
       await guardarCategoriaMonotributo(emisorId, userId, categoria);
+      if (!isCurrentRequest()) return;
       setData((current) => ({ ...current, categoria }));
       setMessage("Categoría guardada para este emisor.");
     } catch (err) {
+      if (!isCurrentRequest()) return;
       setError(err instanceof Error ? err.message : "No se pudo guardar la categoría.");
     } finally {
-      setSavingCategory(false);
+      if (isCurrentRequest()) setSavingCategory(false);
     }
   }
 
@@ -82,6 +104,8 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
     event.preventDefault();
     const amount = Number(importe.replace(",", "."));
     if (!emisorId || !userId || !Number.isFinite(amount) || amount <= 0 || !fecha) return;
+    const requestVersion = requestScopeRef.current.version;
+    const isCurrentRequest = () => requestScopeRef.current.version === requestVersion;
     setSavingIncome(true);
     setError("");
     setMessage("");
@@ -93,14 +117,16 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
         importeComputable: amount,
         descripcion,
       });
+      if (!isCurrentRequest()) return;
       setImporte("");
       setDescripcion("");
       setMessage("Ingreso computable registrado.");
       setReload((value) => value + 1);
     } catch (err) {
+      if (!isCurrentRequest()) return;
       setError(err instanceof Error ? err.message : "No se pudo registrar el ingreso.");
     } finally {
-      setSavingIncome(false);
+      if (isCurrentRequest()) setSavingIncome(false);
     }
   }
 
@@ -144,6 +170,8 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
             </div>
           </section>
 
+          <div className="notice"><CalendarDays size={17} /><span><strong>Próxima recategorización: fecha nominal {fechaRecategorizacion}.</strong> {mensajeRecategorizacion} Período cerrado de referencia: {fechaCorta(periodoRecat.desde)} al {fechaCorta(periodoRecat.hasta)}. ARCA puede prorrogar el vencimiento. La evaluación también requiere los demás parámetros legales; Facturapp no presenta el trámite.</span></div>
+
           {resumen.tope === null ? (
             <div className="notice"><CircleAlert size={17} /><span>Elegí y guardá la categoría para calcular el tope correspondiente.</span></div>
           ) : (
@@ -164,9 +192,9 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
                   <small>Tope anual vigente: {formatearARS(resumen.tope)}</small>
                 </article>
                 <article className="monotributo-stat-card">
-                  <span>Ingresos computables · últimos 12 meses</span>
+                  <span>Facturado en los 12 meses hasta hoy</span>
                   <strong>{formatearARS(resumen.acumulado12Meses)}</strong>
-                  <small>Mes actual y 11 meses anteriores</small>
+                  <small>Del {fechaCorta(periodoMargenActual.desde)} al {fechaCorta(periodoMargenActual.hasta)}, inclusive</small>
                 </article>
                 <article className="monotributo-stat-card">
                   <span>Ingresos computables · año calendario</span>
@@ -185,7 +213,7 @@ export function MonotributoPanel({ emisorId, userId, emisorNombre }: {
               <section className="monotributo-monthly">
                 <div className="monotributo-section-title">
                   <div><TrendingUp size={17} /><h3>Detalle mensual</h3></div>
-                  <small>Últimos 12 meses</small>
+                  <small>Detalle por mes calendario</small>
                 </div>
                 <div className="monotributo-month-list">
                   {resumen.meses.map((mes) => (
