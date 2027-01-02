@@ -70,8 +70,14 @@ export function conciliarIngresosManuales(
       continue;
     }
     pares.add(pair);
-    usadoManual.set(vinculo.ingresoManualId, (usadoManual.get(vinculo.ingresoManualId) ?? 0) + cents);
-    usadoFiscal.set(vinculo.claveFiscal, (usadoFiscal.get(vinculo.claveFiscal) ?? 0) + cents);
+    const manualAcumulado = (usadoManual.get(vinculo.ingresoManualId) ?? 0) + cents;
+    const fiscalAcumulado = (usadoFiscal.get(vinculo.claveFiscal) ?? 0) + cents;
+    if (!Number.isSafeInteger(manualAcumulado) || !Number.isSafeInteger(fiscalAcumulado)) {
+      motivos.push("La suma de vínculos excede el rango numérico seguro.");
+      continue;
+    }
+    usadoManual.set(vinculo.ingresoManualId, manualAcumulado);
+    usadoFiscal.set(vinculo.claveFiscal, fiscalAcumulado);
   }
 
   for (const [id, usado] of usadoManual) {
