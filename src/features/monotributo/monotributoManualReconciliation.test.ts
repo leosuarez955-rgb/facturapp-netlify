@@ -53,6 +53,23 @@ describe("conciliarIngresosManuales", () => {
     expect(result.motivos).toContain("Hay comprobantes fiscales no confirmados, duplicados o con importe inválido para vincular.");
   });
 
+  it("rechaza acumulaciones de vínculos que exceden el rango numérico seguro", () => {
+    const importe = "999999999999.99";
+    const ingresos = Array.from({ length: 100 }, (_, index) => ({
+      id: `m${index}`,
+      importeComputable: importe,
+    }));
+    const result = conciliarIngresosManuales(ingresos, [
+      { claveFiscal: "cuit|1|11|1", importeComputable: importe, estado: "emitida" },
+    ], ingresos.map((item) => ({
+      ingresoManualId: item.id,
+      claveFiscal: "cuit|1|11|1",
+      importeReemplazado: importe,
+    })));
+    expect(result.valida).toBe(false);
+    expect(result.motivos).toContain("La suma de vínculos excede el rango numérico seguro.");
+  });
+
   it("rechaza importes con precisión superior a dos decimales", () => {
     const result = conciliarIngresosManuales(
       [{ id: "m1", importeComputable: 100.123 }],
